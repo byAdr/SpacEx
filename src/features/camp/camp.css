@@ -1,0 +1,31 @@
+﻿body { min-height: 100vh; background-attachment: fixed; }
+
+.camp { width: min(100%, 64rem); margin: auto; padding: 1rem; }
+.camp h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.8rem); line-height: 1.1; }
+.camp-kicker { margin: 1rem 0 0; color: var(--mint); font-weight: 800; text-transform: uppercase; letter-spacing: 0.15em; font-size: 0.78rem; }
+
+.camp-viewport {
+  height: min(60vh, 34rem);
+  overflow: hidden;
+  border: 3px solid #0b1021;
+  border-radius: 1.5rem;
+  box-shadow: 0 12px 0 #090e20;
+}
+
+.camp-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.2rem;
+  border: 2px solid #10152b;
+  border-radius: 0.9rem;
+  background: var(--mint);
+  color: var(--ink);
+  font-weight: 850;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 4px #387e70;
+}
+
+.camp-entry { justify-self: center; }
+.camp-note { margin-top: 1.5rem; color: var(--muted); font-size: 0.78rem; }

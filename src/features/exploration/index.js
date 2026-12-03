@@ -83,4 +83,5 @@ export function mount(root) {
     if (!event.persisted) controller?.abort();
   });
   load();
+  return { suspend: () => controller?.abort(), resume: load };
 }
