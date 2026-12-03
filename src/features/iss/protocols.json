@@ -1,7 +1,0 @@
-{
-  "version": 1,
-  "protocols": [
-    { "id": "contact-planifie", "name": "Planifier un contrôle radio" },
-    { "id": "canal-secours", "name": "Vérifier le canal de secours" }
-  ]
-}
