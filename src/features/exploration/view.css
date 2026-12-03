@@ -100,7 +100,7 @@ button { font: inherit; }
   white-space: nowrap;
 }
 
-[data-rendered]:is([data-flight="charge"], [data-flight="warp"], [data-flight="brake"]) .space-target {
+[data-rendered]:is([data-flight="align"], [data-flight="charge"], [data-flight="warp"], [data-flight="brake"]) .space-target {
   visibility: hidden;
 }
 
@@ -389,8 +389,8 @@ button { font: inherit; }
   pointer-events: none;
   opacity: var(--warp-level, 0);
   background:
-    radial-gradient(ellipse at 50% 32%, #82caff65, #416dcd24 24%, transparent 58%),
-    radial-gradient(ellipse at 50% 32%, transparent 36%, #243d9868 79%, #101632b8);
+    radial-gradient(ellipse at 50% 50%, #82caff65, #416dcd24 24%, transparent 58%),
+    radial-gradient(ellipse at 50% 50%, transparent 36%, #243d9868 79%, #101632b8);
 }
 
 @media (prefers-reduced-motion: reduce) {

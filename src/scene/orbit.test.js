@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { expect, it } from 'vitest';
 import { orbitDestinations } from '../features/exploration/index.js';
-import { earthSites, fitModel, jumpPose } from './orbit.js';
+import { earthSites, fitModel, flightPose, jumpPose } from './orbit.js';
 
 it('charge et centre les modèles de la Terre, de la Lune et du vaisseau', async () => {
   const [earthFile, moonFile, spaceshipFile] = await Promise.all([
@@ -55,4 +55,14 @@ it('accélère, avance vers la destination, puis ralentit avant l’arrivée', (
   expect(jumpPose(1410).speed).toBeCloseTo(0.5);
   expect(jumpPose(1410).phase).toBe('brake');
   expect(jumpPose(1700)).toEqual({ approach: 1, speed: 0, phase: 'arrival' });
+});
+
+it('termine le virage avant de prendre de la vitesse et conserve le cap jusqu’au freinage', () => {
+  const alignment = 600;
+  expect(flightPose(300, alignment)).toMatchObject({ phase: 'align', speed: 0, approach: 0, settle: 0 });
+  expect(flightPose(300, alignment).align).toBeCloseTo(0.5);
+  expect(flightPose(600, alignment)).toMatchObject({ phase: 'charge', align: 1, speed: 0 });
+  expect(flightPose(1200, alignment)).toMatchObject({ phase: 'warp', align: 1, settle: 0 });
+  expect(flightPose(2010, alignment).settle).toBeCloseTo(0.5);
+  expect(flightPose(2300, alignment)).toMatchObject({ phase: 'arrival', settle: 1 });
 });

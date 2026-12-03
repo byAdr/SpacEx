@@ -33,6 +33,7 @@ La page racine affiche la Terre et la Lune. Les destinations et les points de mi
 ### Contrats à préserver
 
 - `mountOrbit({ viewport, signal, onContextLost, onFrame, reducedMotion })` fournit `aimAt(ids)` pour cadrer les destinations et `navigate(id, onward, immediate, onDone)` pour effectuer le saut. `onward` indique les destinations cliquables depuis l’orbite. `onFrame` projette les destinations et les repères 3D sur leurs contrôles HTML.
+- Quand une destination visible est choisie, la caméra s’aligne depuis la vue courante. Les traînées suivent cet axe jusqu’au freinage, puis la caméra reprend le cadrage d’orbite.
 - `prefers-reduced-motion` rend les arrivées immédiates et garde le vaisseau, les étoiles et les astres immobiles. Le moteur met son rendu en pause quand l’onglet est masqué.
 - La vue propose « Réessayer » si WebGL ou un modèle échoue. L’annulation arrête les téléchargements et libère le moteur, le contexte et les modèles.
 - Les liens directs `#/camp`, `#/iss` et `#/lune` ouvrent les vues de mission. En cas d’échec de la 3D, les destinations et les points de mission restent utilisables.

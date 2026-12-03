@@ -79,7 +79,6 @@ export function mount(root) {
       return;
     }
 
-    orbit.aimAt(initialBodies);
     destination.textContent = `En route vers ${details.heading}.`;
     orbit.navigate(details.model, orbitDestinations.get(details.model), reducedMotion.matches || !event, () => {
       destination.textContent = `En orbite : ${details.heading}.`;

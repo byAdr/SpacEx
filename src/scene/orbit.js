@@ -1,7 +1,7 @@
 import {
   AmbientLight, Box3, BoxGeometry, CircleGeometry, DirectionalLight, Group,
-  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Raycaster,
-  Scene, Vector3, WebGLRenderer,
+  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Quaternion,
+  Raycaster, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -14,6 +14,7 @@ const chargeDuration = 340;
 const warpDuration = 780;
 const brakeDuration = 580;
 const jumpDuration = chargeDuration + warpDuration + brakeDuration;
+const alignDuration = 600;
 
 export function fitModel(model, diameter) {
   const bounds = new Box3().setFromObject(model);
@@ -41,6 +42,17 @@ export function jumpPose(elapsed) {
     approach: 0.07 * charge + 0.78 * warp + 0.15 * brake,
     speed: charge * (1 - brake),
     phase,
+  };
+}
+
+export function flightPose(elapsed, alignmentDuration) {
+  const jumpTime = elapsed - alignmentDuration;
+  const jump = jumpPose(jumpTime);
+  return {
+    ...jump,
+    phase: jumpTime < 0 ? 'align' : jump.phase,
+    align: alignmentDuration ? ease(elapsed / alignmentDuration) : 1,
+    settle: ease((jumpTime - chargeDuration - warpDuration) / brakeDuration),
   };
 }
 
@@ -174,6 +186,12 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
 
   const fovSlope = Math.tan(camera.fov * Math.PI / 360);
   const starTransform = new Matrix4();
+  const starBasis = new Matrix4();
+  const starHeading = new Quaternion();
+  const starPosition = new Vector3();
+  const starScale = new Vector3();
+  const neutralHeading = new Quaternion();
+  const arrivalPosition = new Vector3();
   const projected = new Vector3();
   const world = new Vector3();
   const surfaceNormal = new Vector3();
@@ -187,6 +205,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   let flight;
   let arrived = false;
   let orbitTime = 0;
+  let hasFrame = false;
 
   function schedule() {
     if (frame === undefined && !document.hidden && !signal.aborted) frame = requestAnimationFrame(draw);
@@ -200,9 +219,11 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   function placeTargets(pose, reduced) {
     const projections = [];
     const dual = visibleIds.length > 1;
+    const departure = flight?.departure;
     for (const [id, entry] of models) {
       const { model, size, scale, yaw } = entry;
       const selected = id === targetId;
+      if (departure && !selected && (pose.phase === 'align' || pose.phase === 'charge')) continue;
       const approach = selected ? pose.approach : 0;
       const onwardIndex = pose.phase === 'arrival' ? onwardIds.indexOf(id) : -1;
       model.visible = (pose.phase === 'cruise' || pose.phase === 'charge')
@@ -225,7 +246,15 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
       model.scale.setScalar(displaySize * scale);
       const angularOffset = id === 'earth' ? Math.sin(orbitTime * 0.24) * 0.42 : orbitTime * 0.16;
       model.rotation.y = yaw + (reduced ? 0 : angularOffset);
-      projections.push({ id, model, diameter: displaySize / viewHeight * height });
+      if (selected && departure && pose.phase !== 'arrival') {
+        const flightDistance = departure.distance + (13.5 - departure.distance) * approach;
+        const arrivalHeight = 13.5 * 2 * fovSlope;
+        arrivalPosition.set(arrivalHeight * camera.aspect * 0.075, arrivalHeight * 0.115, -13.5);
+        model.position.copy(departure.origin).addScaledVector(departure.axis, flightDistance)
+          .lerp(arrivalPosition, pose.settle);
+        model.rotation.y = departure.yaw + (yaw - departure.yaw) * pose.settle;
+      }
+      projections.push({ id, model, size: displaySize });
     }
     return projections;
   }
@@ -248,7 +277,9 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     const delta = reduced || previousTime === undefined ? 0 : Math.min(0.06, (now - previousTime) / 1000);
     previousTime = now;
     elapsedTime += delta;
-    const pose = flight ? jumpPose(reduced ? jumpDuration : now - flight.started) : {
+    const departure = flight?.departure;
+    const alignment = departure ? alignDuration : 0;
+    const pose = flight ? flightPose(reduced ? alignment + jumpDuration : now - flight.started, alignment) : {
       approach: arrived ? 1 : 0,
       speed: 0,
       phase: arrived ? 'arrival' : 'cruise',
@@ -258,12 +289,21 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     const sway = reduced ? 0 : (Math.sin(t * 0.83) + 0.42 * Math.sin(t * 1.49)) * (1 - 0.67 * pose.speed);
     camera.position.x = sway * 0.12;
     camera.position.y = reduced ? 0 : Math.sin(t * 0.9) * 0.05;
+    camera.quaternion.identity();
+    starHeading.identity();
+    if (departure) {
+      camera.quaternion.copy(departure.fromHeading).slerp(departure.heading, pose.align)
+        .slerp(neutralHeading, pose.settle);
+      starHeading.slerp(departure.heading, pose.speed);
+    }
 
     distance += delta * (pose.phase === 'arrival' ? 0.8 : 5.5 + 150 * pose.speed);
+    starBasis.makeRotationFromQuaternion(starHeading);
     seeds.forEach(({ x, y, depth, size }, index) => {
       const z = 2.2 + ((depth - distance) % 98 + 98) % 98;
       const length = Math.min(z * 0.88, 0.10 + 26 * pose.speed);
-      starTransform.makeScale(size, size, length).setPosition(x, y, -z);
+      starPosition.set(x, y, -z).applyMatrix4(starBasis);
+      starTransform.copy(starBasis).scale(starScale.set(size, size, length)).setPosition(starPosition);
       stars.setMatrixAt(index, starTransform);
     });
     stars.instanceMatrix.needsUpdate = true;
@@ -271,20 +311,29 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     const shipDepth = 4.1 + 1.0 * pose.speed;
     const shipHeight = shipDepth * 2 * fovSlope;
     const shipSpan = shipHeight * Math.min(camera.aspect, 1);
-    const orbitBlend = pose.approach * pose.approach;
+    const orbitBlend = pose.approach * pose.approach + (departure?.fromOrbit ? 1 - pose.align : 0);
+    const bank = departure ? departure.axis.x * Math.sin(Math.PI * pose.align) : 0;
     const bob = reduced ? 0 : Math.sin(elapsedTime * 1.6) * 0.028 * orbitBlend;
     ship.position.set(
       sway * shipSpan * 0.075 - shipHeight * camera.aspect * 0.24 * orbitBlend,
       -shipHeight * (0.275 - 0.11 * orbitBlend - bob) + sway * shipSpan * 0.03,
       -shipDepth,
+    ).applyQuaternion(camera.quaternion);
+    ship.rotation.set(
+      -0.10 + 0.04 * sway, 0.12 * sway - 0.76 * orbitBlend - 0.32 * bank,
+      -0.12 * sway + 0.10 * orbitBlend + 0.42 * bank,
     );
-    ship.rotation.set(-0.10 + 0.04 * sway, 0.12 * sway - 0.76 * orbitBlend, -0.12 * sway + 0.10 * orbitBlend);
+    ship.quaternion.premultiply(camera.quaternion);
     ship.scale.setScalar(shipSpan * (0.52 - 0.10 * pose.speed - 0.17 * orbitBlend));
 
     const projections = placeTargets(pose, reduced);
     renderer.render(scene, camera);
+    hasFrame = true;
     onFrame({
-      bodies: projections.map(({ id, model, diameter }) => ({ id, diameter, ...project(model.position) })),
+      bodies: projections.map(({ id, model, size }) => {
+        const depth = world.copy(model.position).applyMatrix4(camera.matrixWorldInverse).z;
+        return { id, diameter: size / (-depth * 2 * fovSlope) * height, ...project(model.position) };
+      }),
       sites: pose.phase === 'arrival' ? projectSites() : [],
       phase: pose.phase,
       speed: pose.speed,
@@ -317,12 +366,23 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   }
 
   function navigate(id, onward, immediate, onDone) {
+    const model = models.get(id).model;
+    let departure;
+    if (!immediate && hasFrame && model.visible) {
+      const origin = camera.position.clone();
+      const path = model.position.clone().sub(origin);
+      const heading = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(origin, model.position, camera.up));
+      departure = {
+        origin, axis: path.clone().normalize(), distance: path.length(), heading,
+        fromHeading: camera.quaternion.clone(), yaw: model.rotation.y, fromOrbit: arrived,
+      };
+    }
     if (!visibleIds.includes(id)) visibleIds = [id];
     targetId = id;
     onwardIds = onward;
     arrived = false;
     orbitTime = 0;
-    flight = { started: performance.now() - (immediate ? jumpDuration : 0), onDone };
+    flight = { started: performance.now() - (immediate ? jumpDuration : 0), onDone, departure };
     resetFrame();
   }
 
