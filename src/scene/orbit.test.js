@@ -4,7 +4,8 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { expect, it } from 'vitest';
-import { fitModel, flightPose, makeFlightPath } from './orbit.js';
+import { flightPlan } from '../features/exploration/index.js';
+import { fitModel, jumpPose } from './orbit.js';
 
 it('charge et centre les modèles de la Terre, de la Lune et du vaisseau', async () => {
   const [earthFile, moonFile, spaceshipFile] = await Promise.all([
@@ -24,21 +25,15 @@ it('charge et centre les modèles de la Terre, de la Lune et du vaisseau', async
   }
 });
 
-it('garde le départ, la Terre, l’ISS et la Lune dans l’ordre en portrait et en paysage', () => {
-  for (const [width, height] of [[360, 800], [1280, 900]]) {
-    const path = makeFlightPath(width, height);
-    const stops = path.points.map((_, index) => path.getPoint(index / 3).x);
-    expect(stops).toEqual([...stops].sort((a, b) => a - b));
-    expect(stops[3] - stops[2]).toBeLessThan(stops[2] - stops[1]);
-    expect(path.getPoint(2 / 3).distanceTo(path.points[2])).toBeCloseTo(0);
-  }
+it('prévoit un aller-retour entre la Terre et l’ISS', () => {
+  expect(flightPlan).toEqual(['#/camp', '#/iss', '#/camp']);
 });
 
-it('termine le vol avant de zoomer et reprend le trajet dans les deux sens', () => {
-  expect(flightPose(90, 0, 3, 0, 900).position).toBeGreaterThan(0);
-  expect(flightPose(900, 0, 3, 0, 900)).toEqual({ overview: 1, position: 3, approach: 0 });
-  expect(flightPose(1225, 0, 3, 0, 900).approach).toBeCloseTo(0.5);
-  expect(flightPose(1550, 0, 3, 0, 900).approach).toBe(1);
-  expect(flightPose(150, 2.5, 1, 300, 600).position).toBe(2.5);
-  expect(flightPose(600, 2.5, 1, 300, 600).position).toBeCloseTo(1.75);
+it('accélère, avance vers la destination, puis ralentit avant l’arrivée', () => {
+  expect(jumpPose(0)).toEqual({ approach: 0, speed: 0, phase: 'charge' });
+  expect(jumpPose(340)).toEqual({ approach: 0.07, speed: 1, phase: 'warp' });
+  expect(jumpPose(730).approach).toBeCloseTo(0.46);
+  expect(jumpPose(1410).speed).toBeCloseTo(0.5);
+  expect(jumpPose(1410).phase).toBe('brake');
+  expect(jumpPose(1700)).toEqual({ approach: 1, speed: 0, phase: 'arrival' });
 });

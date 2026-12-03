@@ -37,9 +37,9 @@ button { font: inherit; }
     radial-gradient(1.5px 1.5px at 41px 236px, #bdd8f7bc 90%, transparent) 0 0 / 507px 367px,
     radial-gradient(1px 1px at 87px 56px, #8ea6ce79 90%, transparent) 0 0 / 223px 433px,
     radial-gradient(1px 1px at 243px 109px, #d6e5f4ba 90%, transparent) 0 0 / 373px 151px,
-    radial-gradient(ellipse at 32% 42%, #163a548f, transparent 59%),
-    radial-gradient(ellipse at 75% 44%, #28306380, transparent 55%),
-    radial-gradient(ellipse at 84% 84%, #1d285494, #060913 66%);
+    radial-gradient(ellipse at 50% 34%, #20445f8f, transparent 56%),
+    radial-gradient(ellipse at 67% 72%, #222b6258, transparent 68%),
+    #060913;
 }
 
 .space canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -71,21 +71,22 @@ button { font: inherit; }
 [data-rendered] .space-destinations { inset: 0; }
 [data-rendered] .space-target {
   position: absolute;
-  top: var(--target-y);
-  left: var(--target-x);
-  width: max(44px, var(--target-size));
+  top: var(--target-y, 35%);
+  left: var(--target-x, 50%);
+  width: max(44px, var(--target-size, 44px));
   aspect-ratio: 1;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
   translate: -50% -50%;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
 [data-rendered] .space-target span {
   position: absolute;
-  bottom: calc(100% + 0.3rem);
+  top: calc(100% + 0.45rem);
   padding: 0.2rem 0.5rem;
   border: 1px solid #a1c5dd47;
   border-radius: 0.55rem;
@@ -93,30 +94,46 @@ button { font: inherit; }
   font-size: 0.88rem;
   font-weight: 650;
   white-space: nowrap;
-  transition: opacity 160ms;
 }
 
-[data-flight="arrival"] .space-target span { opacity: 0; }
+[data-rendered]:is([data-flight="charge"], [data-flight="warp"], [data-flight="brake"], [data-flight="arrival"]) .space-target {
+  visibility: hidden;
+}
 
 @media (hover: hover) {
   [data-rendered] .space-target:hover { box-shadow: inset 0 0 0 2px #a7f8d59e; }
 }
 
-.map-scale {
+.flight-footer {
   position: absolute;
-  bottom: max(0.9rem, env(safe-area-inset-bottom));
-  left: 50%;
-  translate: -50% 0;
-  width: max-content;
-  margin: 0;
+  inset: auto max(0.9rem, env(safe-area-inset-right)) max(0.65rem, env(safe-area-inset-bottom)) max(0.9rem, env(safe-area-inset-left));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   color: #b7c8df;
   font-size: 0.75rem;
   pointer-events: none;
 }
 
+.flight-footer p { margin: 0; }
+
+.github-link {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #6c8a9e80;
+  border-radius: 50%;
+  color: #fff;
+  background: #10182a;
+  pointer-events: auto;
+}
+
+.github-link:hover { background: #263852; }
+
 .destination-preview {
   position: fixed;
-  inset: auto 0 max(0.9rem, env(safe-area-inset-bottom));
+  inset: auto 0 max(3.9rem, env(safe-area-inset-bottom));
   width: min(26rem, calc(100% - 2rem));
   margin: 0 auto;
   padding: 1rem 1.25rem;
@@ -128,6 +145,14 @@ button { font: inherit; }
 
 .destination-preview::backdrop { background: linear-gradient(transparent 65%, #070a16a6); }
 .destination-preview h2 { margin: 0; }
+
+@media (min-width: 900px), (min-width: 620px) and (max-height: 440px) {
+  .destination-preview {
+    inset-inline: max(1rem, env(safe-area-inset-left)) auto;
+    width: min(24rem, 37vw);
+    margin: 0;
+  }
+}
 
 .scene-status { position: absolute; inset: 0; display: grid; place-items: center; }
 .scene-spinner {
@@ -174,91 +199,17 @@ button { font: inherit; }
   content: "";
 }
 
-.shooting-stars, .flight-trail, .arrival-glow { pointer-events: none; }
-.shooting-stars { position: absolute; inset: 0; overflow: hidden; }
-
-.shooting-stars::before, .shooting-stars::after {
-  content: "";
+.warp-veil {
   position: absolute;
-  top: 16%;
-  left: 40%;
-  width: 5rem;
-  height: 3px;
-  border-radius: 100%;
-  background: linear-gradient(90deg, transparent, #78d5ed 65%, #fff8df 95%);
-  box-shadow: 0 0 10px #9aefff80;
-  opacity: 0;
-  animation: shooting-star 13s 1.8s linear infinite;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--warp-level, 0);
+  background:
+    radial-gradient(ellipse at 50% 32%, #82caff65, #416dcd24 24%, transparent 58%),
+    radial-gradient(ellipse at 50% 32%, transparent 36%, #243d9868 79%, #101632b8);
 }
-
-.shooting-stars::after { top: 68%; left: 12%; animation-duration: 19s; animation-delay: 9s; }
-
-@keyframes shooting-star {
-  0% { opacity: 0; transform: translate(-12vw, -7vh) rotate(25deg) scaleX(0.65); }
-  1% { opacity: 0.9; }
-  6%, 100% { opacity: 0; transform: translate(32vw, 15vh) rotate(25deg) scaleX(1.3); }
-}
-
-.flight-trail { position: absolute; top: 0; left: 0; opacity: 0; transition: opacity 180ms; }
-.flight-trail::before {
-  content: "";
-  position: absolute;
-  right: 0;
-  top: -1.6rem;
-  width: 5.2rem;
-  height: 3.2rem;
-  background: radial-gradient(ellipse at 80% 50%, #fff7c0ad, #74e6de60 32%, transparent 69%);
-}
-
-.flight-trail i {
-  position: absolute;
-  right: 0.9rem;
-  top: -0.75rem;
-  width: clamp(2.6rem, 11vw, 9.5rem);
-  height: 3px;
-  border-radius: 100% 30% 30% 100%;
-  background: linear-gradient(90deg, transparent, #83deef75 56%, #f8fff8);
-}
-
-.flight-trail i:nth-child(2) { top: 0.1rem; width: clamp(3rem, 15vw, 12rem); animation-delay: -160ms; }
-.flight-trail i:nth-child(3) { top: 0.8rem; animation-delay: -260ms; }
-[data-flight="travel"] .flight-trail { opacity: 1; }
-[data-flight="travel"] .flight-trail i {
-  animation-name: streak;
-  animation-duration: 360ms;
-  animation-iteration-count: infinite;
-}
-
-@keyframes streak {
-  from { transform: translateX(1rem) scaleX(0.42); opacity: 0.95; }
-  to { transform: translateX(-1.3rem) scaleX(1); opacity: 0; }
-}
-
-.arrival-glow {
-  position: absolute;
-  top: 40%;
-  left: 50%;
-  width: var(--arrival-size, 0px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 2px solid #fff7d1;
-  box-shadow: 0 0 28px #8ceadc86, inset 0 0 40px #d8f8a65c;
-  translate: -50% -50%;
-  opacity: 0;
-}
-
-[data-flight="arrival"] .arrival-glow { animation: arrival-glow 580ms ease-out both; }
-@keyframes arrival-glow {
-  0% { transform: scale(0.68); opacity: 0; }
-  20% { opacity: 0.7; }
-  100% { transform: scale(1.35); opacity: 0; }
-}
-
-[data-paused] .shooting-stars::before, [data-paused] .shooting-stars::after,
-[data-paused] .flight-trail i, [data-paused] .arrival-glow { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
-  .shooting-stars, .flight-trail, .arrival-glow { display: none; }
+  .warp-veil { display: none; }
   .scene-spinner { animation: none; }
-  .space-target span { transition: none; }
 }

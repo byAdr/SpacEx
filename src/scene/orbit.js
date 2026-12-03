@@ -1,6 +1,6 @@
 import {
-  AmbientLight, Box3, BoxGeometry, CatmullRomCurve3, CircleGeometry, DirectionalLight, Group,
-  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OrthographicCamera,
+  AmbientLight, Box3, BoxGeometry, CircleGeometry, DirectionalLight, Group,
+  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera,
   Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
@@ -10,7 +10,10 @@ import earthUrl from '../../Assets/earth.glb?url';
 import moonUrl from '../../Assets/moon.fbx?url';
 import spaceshipUrl from '../../Assets/spaceship.obj?url';
 
-const approachDuration = 650;
+const chargeDuration = 340;
+const warpDuration = 780;
+const brakeDuration = 580;
+const jumpDuration = chargeDuration + warpDuration + brakeDuration;
 
 export function fitModel(model, diameter) {
   const bounds = new Box3().setFromObject(model);
@@ -22,22 +25,22 @@ export function fitModel(model, diameter) {
   return container;
 }
 
-export function makeFlightPath(width, height) {
-  return new CatmullRomCurve3([
-    [0.09, 0.59], [0.35, 0.50], [0.63, 0.60], [0.82, 0.48],
-  ].map(([x, y]) => new Vector3((x - 0.5) * width, (0.5 - y) * height, 0)));
-}
-
 function ease(progress) {
   return (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, progress)))) / 2;
 }
 
-export function flightPose(elapsed, from, to, pullback, travel) {
-  const zoomStart = pullback + travel;
+export function jumpPose(elapsed) {
+  const charge = ease(elapsed / chargeDuration);
+  const warp = ease((elapsed - chargeDuration) / warpDuration);
+  const brake = ease((elapsed - chargeDuration - warpDuration) / brakeDuration);
+  let phase = 'charge';
+  if (elapsed >= jumpDuration) phase = 'arrival';
+  else if (elapsed >= chargeDuration + warpDuration) phase = 'brake';
+  else if (elapsed >= chargeDuration) phase = 'warp';
   return {
-    overview: pullback ? ease(elapsed / pullback) : 1,
-    position: travel ? from + (to - from) * ease((elapsed - pullback) / travel) : to,
-    approach: ease((elapsed - zoomStart) / approachDuration),
+    approach: 0.07 * charge + 0.78 * warp + 0.15 * brake,
+    speed: charge * (1 - brake),
+    phase,
   };
 }
 
@@ -84,26 +87,15 @@ function makeStation() {
   return station;
 }
 
-export async function mountOrbit({ viewport, signal, onContextLost, onFrame }) {
+export async function mountOrbit({ viewport, signal, onContextLost, onFrame, reducedMotion }) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-hidden', 'true');
   const scene = new Scene();
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 3000);
-  camera.position.z = 1500;
-  let path;
-  let width;
-  let height;
-  let unit;
-  let position = 0;
-  let direction = 1;
-  let flightPhase = 'idle';
-  let arrivedAt = 0;
-  const view = { x: 0, y: 0, zoom: 1 };
-  let animation;
-  let resize;
+  const camera = new PerspectiveCamera(44, 1, 0.1, 150);
   let frame;
+  let resize;
 
   signal.addEventListener('abort', () => {
     resize?.disconnect();
@@ -116,10 +108,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame }) {
   canvas.addEventListener('webglcontextlost', onContextLost, { signal });
   viewport.prepend(canvas);
 
-  const [earthData, moonData] = await Promise.all([
-    fetchModel(earthUrl, signal),
-    fetchModel(moonUrl, signal),
-  ]);
+  const [earthData, moonData] = await Promise.all([fetchModel(earthUrl, signal), fetchModel(moonUrl, signal)]);
   if (signal.aborted) return;
   const { scene: earthModel } = await new GLTFLoader().parseAsync(earthData, '');
   if (signal.aborted) {
@@ -140,139 +129,138 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame }) {
   moonSurfaces.forEach(({ color }) => color.multiplyScalar(5));
   const moon = fitModel(moonModel, 1);
   moon.rotation.set(0.12, -0.55, -0.3);
-
-  const sun = new DirectionalLight('#fff0df', 2.4);
-  sun.position.set(-4, 5, 6);
   const station = fitModel(makeStation(), 1);
-  const spaceship = new Group();
-  const models = [earth, station, moon];
-  const modelScales = models.map(({ scale }) => scale.x);
-  const diameters = [1, 0.70, 0.67];
-  const zoomLevels = [2.4, 2.9, 3.0];
-  const dotMaterial = new MeshBasicMaterial({ color: '#607f9a', transparent: true, depthWrite: false });
-  const pathDots = new InstancedMesh(
-    new CircleGeometry(1, 8), dotMaterial, 61,
-  );
-  pathDots.frustumCulled = false;
-  scene.add(moon, station, spaceship, pathDots, new AmbientLight('#bcccee', 1.1), sun);
-  const dotTransform = new Matrix4();
-  const tangent = new Vector3();
+  const models = new Map([
+    ['earth', { model: earth, scale: earth.scale.x, size: 5.3 }],
+    ['station', { model: station, scale: station.scale.x, size: 4.6 }],
+    ['moon', { model: moon, scale: moon.scale.x, size: 5.1 }],
+  ]);
+  let target = models.get('earth');
 
-  function project(point) {
-    return {
-      x: width / 2 + (point.x - camera.position.x) * view.zoom,
-      y: height / 2 - (point.y - camera.position.y) * view.zoom,
+  const ship = new Group();
+  const starMaterial = new MeshBasicMaterial({ color: '#b8dcff' });
+  const stars = new InstancedMesh(new BoxGeometry(), starMaterial, 144);
+  stars.frustumCulled = false;
+  const seeds = Array.from({ length: stars.count }, () => ({
+    x: (Math.random() - 0.5) * 90,
+    y: (Math.random() - 0.5) * 65,
+    depth: Math.random() * 98,
+    size: 0.025 + Math.random() * 0.065,
+  }));
+  const sun = new DirectionalLight('#e5f3ff', 2.4);
+  sun.position.set(-4, 5, 6);
+  scene.add(station, moon, ship, stars, new AmbientLight('#b7c8f5', 1.15), sun);
+
+  const fovSlope = Math.tan(camera.fov * Math.PI / 360);
+  const starTransform = new Matrix4();
+  const projected = new Vector3();
+  const swaySeed = Math.random() * Math.PI * 2;
+  let width = 0;
+  let height = 0;
+  let previousTime;
+  let elapsedTime = 0;
+  let distance = 0;
+  let flight;
+  let arrived = false;
+
+  function schedule() {
+    if (frame === undefined && !document.hidden && !signal.aborted) frame = requestAnimationFrame(draw);
+  }
+
+  function draw(now) {
+    frame = undefined;
+    if (!width || !height || document.hidden || signal.aborted) return;
+    const reduced = reducedMotion.matches;
+    const delta = reduced || previousTime === undefined ? 0 : Math.min(0.06, (now - previousTime) / 1000);
+    previousTime = now;
+    elapsedTime += delta;
+    const pose = flight ? jumpPose(reduced ? jumpDuration : now - flight.started) : {
+      approach: arrived ? 1 : 0,
+      speed: 0,
+      phase: arrived ? 'arrival' : 'cruise',
     };
-  }
+    const t = elapsedTime + swaySeed;
+    const sway = reduced ? 0 : (Math.sin(t * 0.83) + 0.42 * Math.sin(t * 1.49)) * (1 - 0.67 * pose.speed);
+    camera.position.x = sway * 0.12;
+    camera.position.y = reduced ? 0 : Math.sin(t * 0.9) * 0.05;
 
-  function draw(phase = flightPhase) {
-    if (!path || document.hidden || signal.aborted) return;
-    flightPhase = phase;
-    path.getPoint(position / 3, spaceship.position);
-    spaceship.position.z = 500;
-    path.getTangent(position / 3, tangent);
-    const heading = Math.atan2(tangent.y * direction, tangent.x * direction);
-    spaceship.rotation.z = heading + Math.PI;
-    spaceship.scale.setScalar(unit * 0.48 / view.zoom);
-    dotMaterial.opacity = Math.max(0.26, 1 - (view.zoom - 1) * 0.5);
-    camera.position.x = view.x * width;
-    camera.position.y = view.y * height;
-    camera.zoom = view.zoom;
-    camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
-    onFrame({
-      targets: models.map((model, index) => ({
-        ...project(model.position),
-        diameter: unit * diameters[index] * view.zoom * (index === 2 ? 0.66 : 1),
-      })),
-      ship: { ...project(spaceship.position), heading: -heading },
-      phase,
-      arrivedAt,
+    distance += delta * (5.5 + 150 * pose.speed);
+    seeds.forEach(({ x, y, depth, size }, index) => {
+      const z = 2.2 + ((depth - distance) % 98 + 98) % 98;
+      const length = Math.min(z * 0.88, 0.10 + 26 * pose.speed);
+      starTransform.makeScale(size, size, length).setPosition(x, y, -z);
+      stars.setMatrixAt(index, starTransform);
     });
+    stars.instanceMatrix.needsUpdate = true;
+
+    const shipDepth = 4.1 + 1.0 * pose.speed;
+    const shipHeight = shipDepth * 2 * fovSlope;
+    const shipSpan = shipHeight * Math.min(camera.aspect, 1);
+    const shipAltitude = 0.275 - 0.145 * pose.approach;
+    ship.position.set(sway * shipSpan * 0.075, -shipHeight * shipAltitude + sway * shipSpan * 0.03, -shipDepth);
+    ship.rotation.set(-0.10 + 0.04 * sway, 0.12 * sway, -0.12 * sway);
+    ship.scale.setScalar(shipSpan * (0.52 - 0.10 * pose.speed));
+
+    const depth = 60 - 46.5 * pose.approach;
+    const viewHeight = depth * 2 * fovSlope;
+    const size = target.size * Math.min(1, camera.aspect * 1.35);
+    target.model.position.set(
+      viewHeight * camera.aspect * 0.12 * pose.approach, viewHeight * (0.15 + 0.035 * pose.approach), -depth,
+    );
+    target.model.scale.setScalar(size * target.scale);
+
+    renderer.render(scene, camera);
+    projected.copy(target.model.position).project(camera);
+    onFrame({
+      x: (projected.x / 2 + 0.5) * width,
+      y: (0.5 - projected.y / 2) * height,
+      diameter: size / viewHeight * height,
+      phase: pose.phase,
+      speed: pose.speed,
+    });
+
+    if (flight && pose.phase === 'arrival') {
+      const { onDone } = flight;
+      flight = undefined;
+      arrived = true;
+      onDone?.();
+    }
+    if (!reduced) schedule();
   }
 
-  function focusView(stop) {
-    const model = models[stop - 1];
-    if (!model) return { x: 0, y: 0, zoom: 1 };
-    const zoom = zoomLevels[stop - 1];
-    return { x: model.position.x / width, y: model.position.y / height - 0.1 / zoom, zoom };
+  function resetFrame() {
+    cancelAnimationFrame(frame);
+    frame = undefined;
+    previousTime = undefined;
+    schedule();
   }
 
-  function resizeViewport() {
+  function aimAt(id) {
+    target = models.get(id);
+    models.forEach(({ model }) => { model.visible = model === target.model; });
+    flight = undefined;
+    arrived = false;
+    resetFrame();
+  }
+
+  function navigate(immediate, onDone) {
+    flight = { started: performance.now() - (immediate ? jumpDuration : 0), onDone };
+    resetFrame();
+  }
+
+  resize = new ResizeObserver(() => {
     width = viewport.clientWidth;
     height = viewport.clientHeight;
     if (!width || !height) return;
-
-    path = makeFlightPath(width, height);
-    unit = Math.min(width * 0.19, height * 0.23);
-    const radius = Math.max(1.4, Math.min(3, unit * 0.015));
-    path.getSpacedPoints(pathDots.count - 1).forEach(({ x, y }, index) => {
-      dotTransform.makeScale(radius, radius, 1).setPosition(x, y, -10);
-      pathDots.setMatrixAt(index, dotTransform);
-    });
-    pathDots.instanceMatrix.needsUpdate = true;
-    models.forEach((model, index) => {
-      path.getPoint((index + 1) / 3, model.position);
-      model.position.y += unit * [0.58, 0.39, 0.32][index];
-      model.scale.setScalar(unit * diameters[index] * modelScales[index]);
-    });
-    camera.left = -width / 2;
-    camera.right = width / 2;
-    camera.top = height / 2;
-    camera.bottom = -height / 2;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
-    if (arrivedAt && !animation) Object.assign(view, focusView(arrivedAt));
-    draw();
-  }
-
-  function frameStep(now) {
-    frame = undefined;
-    if (document.hidden || !animation) return;
-    const { started, from, to, pullback, duration, target, startView, onDone } = animation;
-    const elapsed = now - started;
-    const pose = flightPose(elapsed, from, to, pullback, duration);
-    position = pose.position;
-    const focus = focusView(target);
-    const overviewRemaining = 1 - pose.overview;
-    view.x = startView.x * overviewRemaining + focus.x * pose.approach;
-    view.y = startView.y * overviewRemaining + focus.y * pose.approach;
-    view.zoom = 1 + (startView.zoom - 1) * overviewRemaining + (focus.zoom - 1) * pose.approach;
-    const finished = elapsed >= pullback + duration + (target ? approachDuration : 0);
-    if (finished) {
-      animation = null;
-      arrivedAt = target;
-      draw(target ? 'arrival' : 'idle');
-      onDone?.();
-      return;
-    }
-    const phase = elapsed < pullback ? 'overview' : elapsed < pullback + duration ? 'travel' : 'zoom';
-    draw(phase);
-    frame = requestAnimationFrame(frameStep);
-  }
-
-  function navigate(target, immediate, onDone) {
-    cancelAnimationFrame(frame);
-    frame = undefined;
-    const to = target || position;
-    if (to !== position) direction = Math.sign(to - position);
-    const pullback = view.zoom > 1 ? 360 : 0;
-    const duration = target && to !== position ? Math.max(360, Math.abs(to - position) * 440) : 0;
-    animation = { target, from: position, to, pullback, duration, startView: { ...view }, started: performance.now(), onDone };
-    if (immediate) frameStep(animation.started + pullback + duration + approachDuration + 1);
-    else if (!document.hidden) frame = requestAnimationFrame(frameStep);
-  }
-
-  resize = new ResizeObserver(resizeViewport);
+    schedule();
+  });
   resize.observe(viewport);
-  document.addEventListener('visibilitychange', () => {
-    cancelAnimationFrame(frame);
-    frame = undefined;
-    if (!document.hidden) {
-      if (animation) frame = requestAnimationFrame(frameStep);
-      else draw();
-    }
-  }, { signal });
-  resizeViewport();
+  document.addEventListener('visibilitychange', resetFrame, { signal });
+  reducedMotion.addEventListener('change', resetFrame, { signal });
+  aimAt('earth');
 
   fetchModel(spaceshipUrl, signal).then((data) => {
     if (signal.aborted) return;
@@ -287,13 +275,22 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame }) {
         if (surface?.color) surface.color.set(colors.get(surface.name) ?? '#a8bed9');
       }
     });
-    const ship = fitModel(model, 1);
-    ship.rotation.set(0.64, -0.72, Math.PI * 0.8);
-    spaceship.add(ship);
-    draw();
+    const fitting = fitModel(model, 1);
+    // The OBJ's nose points along +Z and the camera looks along -Z.
+    fitting.rotation.y = Math.PI;
+    ship.add(fitting);
+
+    const engine = new CircleGeometry(0.034, 12);
+    const engineLight = new MeshBasicMaterial({ color: '#a9eeff' });
+    for (const side of [-1, 1]) {
+      const glow = new Mesh(engine, engineLight);
+      glow.position.set(side * 0.116, 0, 0.505);
+      ship.add(glow);
+    }
+    schedule();
   }).catch(() => {
-    // Keep destination navigation available if loading the decorative ship fails.
+    // The destination links still work if the spaceship asset fails.
   });
 
-  return { navigate };
+  return { aimAt, navigate };
 }
