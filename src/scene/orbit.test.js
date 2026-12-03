@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises';
-import { Box3, Vector3 } from 'three';
+import { Box3, Raycaster, Vector3 } from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { expect, it } from 'vitest';
-import { flightPlan } from '../features/exploration/index.js';
-import { fitModel, jumpPose } from './orbit.js';
+import { orbitDestinations } from '../features/exploration/index.js';
+import { earthSites, fitModel, jumpPose } from './orbit.js';
 
 it('charge et centre les modèles de la Terre, de la Lune et du vaisseau', async () => {
   const [earthFile, moonFile, spaceshipFile] = await Promise.all([
@@ -18,15 +18,34 @@ it('charge et centre les modèles de la Terre, de la Lune et du vaisseau', async
   const moon = new FBXLoader().parse(asBuffer(moonFile), '');
   const spaceship = new OBJLoader().parse(spaceshipFile);
 
-  for (const [body, diameter] of [[earth, 3.04], [moon, 3.25], [spaceship, 1]]) {
-    const bounds = new Box3().setFromObject(fitModel(body, diameter));
+  const fittedEarth = fitModel(earth, 1);
+  for (const body of [fittedEarth, fitModel(moon, 1), fitModel(spaceship, 1)]) {
+    const bounds = new Box3().setFromObject(body);
     expect(bounds.getCenter(new Vector3()).length()).toBeCloseTo(0);
-    expect(Math.max(...bounds.getSize(new Vector3()).toArray())).toBeCloseTo(diameter);
+    expect(Math.max(...bounds.getSize(new Vector3()).toArray())).toBeCloseTo(1);
   }
+
+  const sites = earthSites(fittedEarth);
+  expect(sites.map(({ id }) => id)).toEqual(['namib', 'chartres']);
+  const ray = new Raycaster();
+  for (const { position } of sites) {
+    const outward = fittedEarth.localToWorld(position.clone()).normalize();
+    ray.set(outward.clone().multiplyScalar(2), outward.negate());
+    expect(ray.intersectObject(fittedEarth, true)[0]?.object.material.name).toBe('green');
+  }
+  fittedEarth.rotation.set(-0.15, -1.4, -0.07);
+  fittedEarth.updateMatrixWorld(true);
+  const [namib, chartres] = sites.map(({ position }) => fittedEarth.localToWorld(position.clone()));
+  expect(namib.y).toBeLessThan(0);
+  expect(chartres.y).toBeGreaterThan(0);
+  expect(namib.z).toBeGreaterThan(0.25);
+  expect(chartres.z).toBeGreaterThan(0.25);
 });
 
-it('prévoit un aller-retour entre la Terre et l’ISS', () => {
-  expect(flightPlan).toEqual(['#/camp', '#/iss', '#/camp']);
+it('garde une destination accessible depuis chaque orbite', () => {
+  expect(orbitDestinations.get('earth')).toEqual(['station', 'moon']);
+  expect(orbitDestinations.get('station')).toContain('earth');
+  expect(orbitDestinations.get('moon')).toEqual(['earth']);
 });
 
 it('accélère, avance vers la destination, puis ralentit avant l’arrivée', () => {

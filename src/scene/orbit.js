@@ -1,6 +1,6 @@
 import {
   AmbientLight, Box3, BoxGeometry, CircleGeometry, DirectionalLight, Group,
-  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera,
+  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Raycaster,
   Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
@@ -42,6 +42,24 @@ export function jumpPose(elapsed) {
     speed: charge * (1 - brake),
     phase,
   };
+}
+
+export function earthSites(earth) {
+  const locations = [
+    ['namib', -24.48685, 15.79614, -31.3],
+    ['chartres', 48.44750, 1.48722, -13, -3.2],
+  ];
+  const ray = new Raycaster();
+  earth.updateMatrixWorld(true);
+  return locations.map(([id, latitude, longitude, longitudeOffset, latitudeOffset = 0]) => {
+    // Align each marker to its region on the stylized coastlines.
+    const lat = (latitude + latitudeOffset) * Math.PI / 180;
+    const lon = (longitude + longitudeOffset) * Math.PI / 180;
+    const normal = new Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
+    ray.set(normal.clone().multiplyScalar(2), normal.clone().negate());
+    const hit = ray.intersectObject(earth, true)[0]?.point ?? normal.clone().multiplyScalar(0.5);
+    return { id, position: earth.worldToLocal(hit.addScaledVector(normal, 0.006)) };
+  });
 }
 
 function disposeModels(models) {
@@ -117,6 +135,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   }
 
   const earth = fitModel(earthModel, 1);
+  const sites = earthSites(earth);
   earth.rotation.set(-0.15, -1.4, -0.07);
   scene.add(earth);
   const moonModel = new FBXLoader().parse(moonData, '');
@@ -131,11 +150,13 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   moon.rotation.set(0.12, -0.55, -0.3);
   const station = fitModel(makeStation(), 1);
   const models = new Map([
-    ['earth', { model: earth, scale: earth.scale.x, size: 5.3 }],
-    ['station', { model: station, scale: station.scale.x, size: 4.6 }],
-    ['moon', { model: moon, scale: moon.scale.x, size: 5.1 }],
+    ['earth', { model: earth, scale: earth.scale.x, size: 5.3, yaw: -1.4, site: null }],
+    ['station', { model: station, scale: station.scale.x, size: 4.6, yaw: 0, site: 'analysis' }],
+    ['moon', { model: moon, scale: moon.scale.x, size: 5.1, yaw: -0.55, site: 'lunar-base' }],
   ]);
-  let target = models.get('earth');
+  let visibleIds = ['earth', 'moon'];
+  let onwardIds = [];
+  let targetId = 'earth';
 
   const ship = new Group();
   const starMaterial = new MeshBasicMaterial({ color: '#b8dcff' });
@@ -154,6 +175,9 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   const fovSlope = Math.tan(camera.fov * Math.PI / 360);
   const starTransform = new Matrix4();
   const projected = new Vector3();
+  const world = new Vector3();
+  const surfaceNormal = new Vector3();
+  const toCamera = new Vector3();
   const swaySeed = Math.random() * Math.PI * 2;
   let width = 0;
   let height = 0;
@@ -162,9 +186,59 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   let distance = 0;
   let flight;
   let arrived = false;
+  let orbitTime = 0;
 
   function schedule() {
     if (frame === undefined && !document.hidden && !signal.aborted) frame = requestAnimationFrame(draw);
+  }
+
+  function project(position) {
+    projected.copy(position).project(camera);
+    return { x: (projected.x / 2 + 0.5) * width, y: (0.5 - projected.y / 2) * height };
+  }
+
+  function placeTargets(pose, reduced) {
+    const projections = [];
+    const dual = visibleIds.length > 1;
+    for (const [id, entry] of models) {
+      const { model, size, scale, yaw } = entry;
+      const selected = id === targetId;
+      const approach = selected ? pose.approach : 0;
+      const onwardIndex = pose.phase === 'arrival' ? onwardIds.indexOf(id) : -1;
+      model.visible = (pose.phase === 'cruise' || pose.phase === 'charge')
+        ? visibleIds.includes(id) : selected || onwardIndex !== -1;
+      if (!model.visible) continue;
+
+      const distance = dual && id === 'moon' ? 67 : 60;
+      const depth = distance + (13.5 - distance) * approach;
+      const viewHeight = depth * 2 * fovSlope;
+      const displaySize = size * Math.min(1, camera.aspect * 1.35);
+      const offset = dual ? (id === 'earth' ? -0.08 : 0.14) : 0;
+      const x = onwardIndex === -1 ? offset + (0.075 - offset) * approach
+        : onwardIds.length === 2 && onwardIndex === 0 ? -0.32 : 0.34;
+      const y = onwardIndex === -1 ? 0.15 - 0.035 * approach : 0.34;
+      model.position.set(
+        viewHeight * camera.aspect * x,
+        viewHeight * y,
+        -depth,
+      );
+      model.scale.setScalar(displaySize * scale);
+      const angularOffset = id === 'earth' ? Math.sin(orbitTime * 0.24) * 0.42 : orbitTime * 0.16;
+      model.rotation.y = yaw + (reduced ? 0 : angularOffset);
+      projections.push({ id, model, diameter: displaySize / viewHeight * height });
+    }
+    return projections;
+  }
+
+  function projectSites() {
+    const target = models.get(targetId);
+    if (target.site) return [{ id: target.site, visible: true, ...project(target.model.position) }];
+    return sites.map(({ id, position }) => {
+      world.copy(position).applyMatrix4(earth.matrixWorld);
+      surfaceNormal.subVectors(world, earth.position);
+      toCamera.subVectors(camera.position, world);
+      return { id, visible: surfaceNormal.dot(toCamera) > 0, ...project(world) };
+    });
   }
 
   function draw(now) {
@@ -179,12 +253,13 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
       speed: 0,
       phase: arrived ? 'arrival' : 'cruise',
     };
+    if (pose.phase === 'arrival') orbitTime += delta;
     const t = elapsedTime + swaySeed;
     const sway = reduced ? 0 : (Math.sin(t * 0.83) + 0.42 * Math.sin(t * 1.49)) * (1 - 0.67 * pose.speed);
     camera.position.x = sway * 0.12;
     camera.position.y = reduced ? 0 : Math.sin(t * 0.9) * 0.05;
 
-    distance += delta * (5.5 + 150 * pose.speed);
+    distance += delta * (pose.phase === 'arrival' ? 0.8 : 5.5 + 150 * pose.speed);
     seeds.forEach(({ x, y, depth, size }, index) => {
       const z = 2.2 + ((depth - distance) % 98 + 98) % 98;
       const length = Math.min(z * 0.88, 0.10 + 26 * pose.speed);
@@ -196,25 +271,21 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     const shipDepth = 4.1 + 1.0 * pose.speed;
     const shipHeight = shipDepth * 2 * fovSlope;
     const shipSpan = shipHeight * Math.min(camera.aspect, 1);
-    const shipAltitude = 0.275 - 0.145 * pose.approach;
-    ship.position.set(sway * shipSpan * 0.075, -shipHeight * shipAltitude + sway * shipSpan * 0.03, -shipDepth);
-    ship.rotation.set(-0.10 + 0.04 * sway, 0.12 * sway, -0.12 * sway);
-    ship.scale.setScalar(shipSpan * (0.52 - 0.10 * pose.speed));
-
-    const depth = 60 - 46.5 * pose.approach;
-    const viewHeight = depth * 2 * fovSlope;
-    const size = target.size * Math.min(1, camera.aspect * 1.35);
-    target.model.position.set(
-      viewHeight * camera.aspect * 0.12 * pose.approach, viewHeight * (0.15 + 0.035 * pose.approach), -depth,
+    const orbitBlend = pose.approach * pose.approach;
+    const bob = reduced ? 0 : Math.sin(elapsedTime * 1.6) * 0.028 * orbitBlend;
+    ship.position.set(
+      sway * shipSpan * 0.075 - shipHeight * camera.aspect * 0.24 * orbitBlend,
+      -shipHeight * (0.275 - 0.11 * orbitBlend - bob) + sway * shipSpan * 0.03,
+      -shipDepth,
     );
-    target.model.scale.setScalar(size * target.scale);
+    ship.rotation.set(-0.10 + 0.04 * sway, 0.12 * sway - 0.76 * orbitBlend, -0.12 * sway + 0.10 * orbitBlend);
+    ship.scale.setScalar(shipSpan * (0.52 - 0.10 * pose.speed - 0.17 * orbitBlend));
 
+    const projections = placeTargets(pose, reduced);
     renderer.render(scene, camera);
-    projected.copy(target.model.position).project(camera);
     onFrame({
-      x: (projected.x / 2 + 0.5) * width,
-      y: (0.5 - projected.y / 2) * height,
-      diameter: size / viewHeight * height,
+      bodies: projections.map(({ id, model, diameter }) => ({ id, diameter, ...project(model.position) })),
+      sites: pose.phase === 'arrival' ? projectSites() : [],
       phase: pose.phase,
       speed: pose.speed,
     });
@@ -235,15 +306,22 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     schedule();
   }
 
-  function aimAt(id) {
-    target = models.get(id);
-    models.forEach(({ model }) => { model.visible = model === target.model; });
+  function aimAt(ids) {
+    visibleIds = ids;
+    onwardIds = [];
+    targetId = ids[0];
     flight = undefined;
     arrived = false;
+    orbitTime = 0;
     resetFrame();
   }
 
-  function navigate(immediate, onDone) {
+  function navigate(id, onward, immediate, onDone) {
+    if (!visibleIds.includes(id)) visibleIds = [id];
+    targetId = id;
+    onwardIds = onward;
+    arrived = false;
+    orbitTime = 0;
     flight = { started: performance.now() - (immediate ? jumpDuration : 0), onDone };
     resetFrame();
   }
@@ -260,7 +338,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   resize.observe(viewport);
   document.addEventListener('visibilitychange', resetFrame, { signal });
   reducedMotion.addEventListener('change', resetFrame, { signal });
-  aimAt('earth');
+  aimAt(['earth', 'moon']);
 
   fetchModel(spaceshipUrl, signal).then((data) => {
     if (signal.aborted) return;

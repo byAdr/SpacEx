@@ -1,6 +1,6 @@
 # Mission Namib
 
-Exploration interactive pour la Nuit de l’Info 2026. Suivez le vaisseau de dos et cliquez sur la destination à l’horizon pour lancer un saut en hyperespace. Le trajet va de la Terre à l’ISS puis revient sur Terre.
+Exploration interactive pour la Nuit de l’Info 2026. Choisissez la Terre ou la Lune à l’horizon pour lancer un saut en hyperespace, puis explorez les points de mission depuis l’orbite. Depuis la Terre, le vol se poursuit vers l’ISS.
 
 ## Démarrer
 
@@ -16,28 +16,31 @@ Ouvrez http://127.0.0.1:8000/. Sous PowerShell, utilisez `npm.cmd` si nécessair
 
 ## Périmètre et structure pour les assistants IA
 
-La page racine affiche la prochaine destination. Les liens et les annonces d’arrivée sont accessibles au clavier et aux lecteurs d’écran.
+La page racine affiche la Terre et la Lune. Les destinations et les points de mission sont accessibles au clavier et aux lecteurs d’écran.
 
 | Chemin | Responsabilité |
 | --- | --- |
 | `public/index.php`, `app/assets.php`, `app/layout.php` | Servir le document PHP, lire le manifeste Vite et inclure la vue d’exploration. |
 | `src/main.js` | Charger les styles et monter l’exploration depuis `[data-exploration]`. |
 | `src/features/exploration/view.php` | Afficher la destination, l’aperçu, le lien GitHub et la relance en cas d’erreur. |
-| `src/features/exploration/index.js` | Charger le moteur à la demande, synchroniser les liens et ouvrir l’aperçu à l’arrivée. |
+| `src/features/exploration/index.js` | Charger le moteur à la demande, synchroniser les liens et ouvrir les fiches des points de mission. |
 | `src/features/exploration/view.css` | Dessiner le fond spatial et le voile d’hyperespace. |
 | `src/scene/orbit.js` | Charger les modèles et animer le vaisseau, les étoiles en profondeur et l’approche. |
 | `src/scene/orbit.test.js` | Vérifier les modèles, l’ordre des destinations et les phases du vol. |
 | `Assets/earth.glb`, `Assets/moon.fbx`, `Assets/spaceship.obj` | Modèles low poly copiés par Vite grâce aux imports `?url`. |
+| `public/media/chartres-relic.jpg` | Copie web de la photo d’équipe `EasterEgg/Team.jpg`, projetée en hologramme à Chartres. |
 
 ### Contrats à préserver
 
-- `mountOrbit({ viewport, signal, onContextLost, onFrame, reducedMotion })` fournit `aimAt(id)` pour cadrer la prochaine destination et `navigate(immediate, onDone)` pour effectuer le saut. `onFrame` aligne le lien HTML sur la projection du modèle 3D.
-- `prefers-reduced-motion` rend les arrivées immédiates et garde le vaisseau et les étoiles immobiles. Le moteur met son rendu en pause quand l’onglet est masqué.
+- `mountOrbit({ viewport, signal, onContextLost, onFrame, reducedMotion })` fournit `aimAt(ids)` pour cadrer les destinations et `navigate(id, onward, immediate, onDone)` pour effectuer le saut. `onward` indique les destinations cliquables depuis l’orbite. `onFrame` projette les destinations et les repères 3D sur leurs contrôles HTML.
+- `prefers-reduced-motion` rend les arrivées immédiates et garde le vaisseau, les étoiles et les astres immobiles. Le moteur met son rendu en pause quand l’onglet est masqué.
 - La vue propose « Réessayer » si WebGL ou un modèle échoue. L’annulation arrête les téléchargements et libère le moteur, le contexte et les modèles.
-- Les liens directs `#/camp`, `#/iss` et `#/lune` ouvrent les aperçus. La Lune reste disponible par son lien direct. En cas d’échec de la 3D, le lien de la prochaine destination reste utilisable.
+- Les liens directs `#/camp`, `#/iss` et `#/lune` ouvrent les vues de mission. En cas d’échec de la 3D, les destinations et les points de mission restent utilisables.
 - Conserver les modèles fournis dans `Assets/`. Régler la taille, l’orientation et l’éclairage dans le moteur. Ajouter les effets décoratifs dans le CSS.
 
 Le modèle de la Terre est fourni par Konstantin Keller sous licence CC BY 4.0. Il est cadré, mis à l’échelle et éclairé par le moteur. Les tailles, le relief et les distances sont stylisés. [Low Poly Earth](https://sketchfab.com/3d-models/low-poly-earth-c99483d5e2a94ca8b4f3579145584beb), [licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Sur la Terre stylisée, le repère du Namib indique le camp de Sesriem et celui de Chartres indique la cathédrale. La rotation de la Terre garde ces deux repères dans le secteur observé. [Namibia Wildlife Resorts, fiche de Sesriem](https://www.nwr.com.na/icheephu/2024/07/NWR-Fact-Sheets-2024.pdf#page=16), [UNESCO, cathédrale de Chartres](https://whc.unesco.org/fr/list/081/cartes/)
 
 Le vaisseau `Lo_poly_Spaceship_01` est une création de Liz Reddington sous licence CC BY 3.0. Le moteur adapte son échelle, son orientation et ses couleurs. [Liz Reddington sur Poly Pizza](https://poly.pizza/u/Liz%20Reddington), [licence CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
@@ -55,4 +58,4 @@ php -l app/layout.php
 php -l src/features/exploration/view.php
 ```
 
-Dans le navigateur, vérifiez le cadrage du vaisseau en portrait et en paysage. Effectuez les trois sauts dans l’ordre à la souris, au clavier ou au toucher. Vérifiez le lien GitHub, le mouvement réduit et le parcours de secours avec WebGL désactivé.
+Dans le navigateur, vérifiez le choix initial entre la Terre et la Lune, les trois vues orbitales, les deux repères terrestres et le chargement de l’image de Chartres. Faites la recette à la souris, au clavier ou au toucher. Vérifiez le mouvement réduit et le parcours de secours sans WebGL.

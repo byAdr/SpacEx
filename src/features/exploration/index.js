@@ -1,19 +1,31 @@
 const destinations = new Map([
-  ['#/camp', {
-    model: 'earth', name: 'Camp du Namib', heading: 'Terre',
+  ['#/camp', { model: 'earth', heading: 'Terre' }],
+  ['#/iss', { model: 'station', heading: 'ISS' }],
+  ['#/lune', { model: 'moon', heading: 'Lune' }],
+]);
+
+const missions = new Map([
+  ['namib', {
+    name: 'Camp du Namib',
     description: 'Le camp est le point de départ du raid et du test radio dans le Namib.',
   }],
-  ['#/iss', {
-    model: 'station', name: 'Station spatiale internationale', heading: 'ISS',
+  ['analysis', {
+    name: 'Poste d’analyse de l’ISS',
     description: 'Effectue le test radio du Namib pour accéder au poste d’analyse de l’ISS.',
   }],
-  ['#/lune', {
-    model: 'moon', name: 'Base lunaire', heading: 'Lune',
+  ['lunar-base', {
+    name: 'Base lunaire',
     description: 'Choisis le protocole de communication à bord de l’ISS pour accéder à la base lunaire.',
   }],
 ]);
 
-export const flightPlan = ['#/camp', '#/iss', '#/camp'];
+const initialBodies = ['earth', 'moon'];
+
+export const orbitDestinations = new Map([
+  ['earth', ['station', 'moon']],
+  ['station', ['earth', 'moon']],
+  ['moon', ['earth']],
+]);
 
 export function mount(root) {
   const viewport = root.querySelector('[data-viewport]');
@@ -21,74 +33,80 @@ export function mount(root) {
   const status = root.querySelector('[data-status]');
   const retry = root.querySelector('[data-retry]');
   const destination = root.querySelector('[data-destination]');
-  const targets = [...root.querySelectorAll('.space-target')];
+  const destinationNav = root.querySelector('.space-destinations');
+  const targets = new Map([...destinationNav.querySelectorAll('a')].map((link) => [
+    destinations.get(link.hash).model, link,
+  ]));
+  const pointNav = root.querySelector('[data-mission-points]');
+  const points = new Map([...pointNav.querySelectorAll('button')].map((button) => [button.dataset.point, button]));
+  const chartres = points.get('chartres');
   const preview = root.querySelector('[data-preview]');
   const previewTitle = preview.querySelector('h2');
   const previewDetails = preview.querySelector('[data-preview-details]');
-  const continueButton = preview.querySelector('[data-return]');
+  const relic = root.querySelector('[data-relic]');
+  const relicPhoto = relic.querySelector('img');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let controller;
   let orbit;
-  let leg = 0;
-  let targetLink = targets[0];
-
-  function aimAt(route) {
-    for (const link of targets) {
-      link.hidden = link.hash !== route;
-      if (!link.hidden) targetLink = link;
-    }
-    orbit?.aimAt(destinations.get(route).model);
+  function showDestinations(bodies) {
+    for (const [id, link] of targets) link.hidden = !bodies.includes(id);
+    destinationNav.hidden = false;
   }
 
-  function showRoute() {
-    const hash = window.location.hash;
-    const savedLeg = window.history.state?.missionLeg;
-    if (Number.isInteger(savedLeg) && flightPlan[savedLeg]) leg = savedLeg;
-    else if (hash === '#/iss') leg = 1;
-    window.history.replaceState({ ...window.history.state, missionLeg: leg }, '');
+  function showOrbit(model) {
+    showDestinations(orbitDestinations.get(model));
+    for (const point of points.values()) point.hidden = point.dataset.body !== model;
+    pointNav.hidden = false;
+    if (!preview.open) pointNav.querySelector('button:not([hidden])')?.focus({ preventScroll: true });
+  }
 
-    const details = destinations.get(hash);
-    if (!details) {
-      preview.close();
-      aimAt(flightPlan[leg]);
-      destination.textContent = `Prochaine destination : ${destinations.get(flightPlan[leg]).heading}.`;
-      return;
-    }
-
-    aimAt(hash);
-    previewTitle.textContent = details.name;
-    previewDetails.textContent = details.description;
-    const next = flightPlan[leg + 1];
-    if (hash !== flightPlan[leg]) continueButton.textContent = 'Reprendre le vol';
-    else if (!next) continueButton.textContent = 'Recommencer le vol';
-    else continueButton.textContent = next === '#/iss' ? 'Poursuivre vers l’ISS' : 'Poursuivre vers la Terre';
-
-    if (!orbit) {
-      if (!preview.open) preview.showModal();
-      return;
-    }
-
+  function showRoute(event) {
+    const details = destinations.get(window.location.hash);
     preview.close();
-    destination.textContent = `En route vers la destination « ${details.name} ».`;
-    orbit.navigate(reducedMotion.matches, () => {
-      destination.textContent = `Arrivée à la destination « ${details.name} ».`;
-      if (!preview.open) preview.showModal();
+    relic.close();
+    pointNav.hidden = true;
+
+    if (!details) {
+      showDestinations(initialBodies);
+      orbit?.aimAt(initialBodies);
+      destination.textContent = 'Destinations disponibles : Terre et Lune.';
+      return;
+    }
+
+    destinationNav.hidden = true;
+    if (!orbit) {
+      showOrbit(details.model);
+      return;
+    }
+
+    orbit.aimAt(initialBodies);
+    destination.textContent = `En route vers ${details.heading}.`;
+    orbit.navigate(details.model, orbitDestinations.get(details.model), reducedMotion.matches || !event, () => {
+      destination.textContent = `En orbite : ${details.heading}.`;
+      showOrbit(details.model);
     });
   }
 
-  function returnToFlight(advance) {
-    if (advance && window.location.hash === flightPlan[leg]) {
-      leg = (leg + 1) % flightPlan.length;
-    }
-    window.history.pushState({ missionLeg: leg }, '', '#/exploration');
-    showRoute();
-    targetLink.focus({ preventScroll: true });
+  function placeControl(control, x, y) {
+    control.style.setProperty('--target-x', `${Math.round(x)}px`);
+    control.style.setProperty('--target-y', `${Math.round(y)}px`);
   }
 
-  function drawOverlay({ x, y, diameter, phase, speed }) {
-    targetLink.style.setProperty('--target-x', `${Math.round(x)}px`);
-    targetLink.style.setProperty('--target-y', `${Math.round(y)}px`);
-    targetLink.style.setProperty('--target-size', `${Math.round(diameter)}px`);
+  function drawOverlay({ bodies, sites, phase, speed }) {
+    for (const { id, x, y, diameter } of bodies) {
+      const link = targets.get(id);
+      placeControl(link, x, y);
+      link.style.setProperty('--target-size', `${Math.round(diameter)}px`);
+    }
+    for (const { id, x, y, visible } of sites) {
+      const point = points.get(id);
+      placeControl(point, x, y);
+      point.toggleAttribute('data-behind', !visible);
+      if (point === chartres && relic.open) {
+        placeControl(relic, x, y);
+        relic.toggleAttribute('data-behind', !visible);
+      }
+    }
     viewport.style.setProperty('--warp-level', speed);
     if (root.dataset.flight !== phase) root.dataset.flight = phase;
   }
@@ -120,19 +138,28 @@ export function mount(root) {
       const scene = await mountOrbit({ viewport, signal: attempt.signal, onContextLost: showError, onFrame: drawOverlay, reducedMotion });
       if (attempt.signal.aborted) return;
       orbit = scene;
-      orbit.aimAt(destinations.get(targetLink.hash).model);
-      if (destinations.has(window.location.hash)) orbit.navigate(true);
       root.dataset.rendered = '';
       panel.hidden = true;
+      showRoute();
     } catch {
       showError();
     }
   }
 
-  continueButton.addEventListener('click', () => returnToFlight(true));
-  preview.addEventListener('cancel', (event) => {
-    event.preventDefault();
-    returnToFlight(false);
+  for (const [id, { name, description }] of missions) {
+    points.get(id).addEventListener('click', () => {
+      previewTitle.textContent = name;
+      previewDetails.textContent = description;
+      preview.showModal();
+    });
+  }
+  relicPhoto.addEventListener('load', () => { relic.dataset.ready = ''; });
+  chartres.addEventListener('click', () => {
+    const { x, y, width, height } = chartres.getBoundingClientRect();
+    placeControl(relic, x + width / 2, y + height / 2);
+    relic.removeAttribute('data-behind');
+    if (relicPhoto.complete && relicPhoto.naturalWidth) relic.dataset.ready = '';
+    relic.showModal();
   });
   window.addEventListener('hashchange', showRoute);
   retry.addEventListener('click', load);
