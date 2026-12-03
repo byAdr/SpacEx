@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "equipment": [
+    { "id": "radio", "name": "Radio" }
+  ]
+}

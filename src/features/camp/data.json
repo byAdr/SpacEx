@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "durationMinutes": 45,
+  "tasks": [
+    { "id": "prepare-raid", "name": "Préparer le raid" }
+  ],
+  "checks": [
+    { "id": "radio", "critical": true }
+  ]
+}
