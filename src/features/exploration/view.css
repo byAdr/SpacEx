@@ -43,7 +43,7 @@ button { font: inherit; }
   text-transform: uppercase;
 }
 
-.flight-heading h1 {
+.flight-heading h1, .flight-heading h2 {
   margin: 0.1rem 0 0;
   font-size: clamp(1.7rem, 5vw, 3.25rem);
   font-weight: 900;
@@ -251,4 +251,458 @@ button { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .flight-arrow, .flight-arrow::before { transition: none; }
   [data-turn] .orbit-trails i { animation: none; }
+}
+
+/* Briefing d’équipage et transition d’arrivée sur l’exploration. */
+.exploration {
+  position: relative;
+  display: block;
+  min-height: 100svh;
+  padding: 0;
+}
+
+.exploration-screen {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: clamp(0.7rem, 2.2vh, 1.65rem);
+  min-height: 100svh;
+  padding: clamp(0.9rem, 2.5vw, 2rem);
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.94) rotate(-3deg);
+  transition: opacity 700ms ease, transform 900ms cubic-bezier(.16, 1, .3, 1), visibility 0s linear 900ms;
+}
+
+[data-started="true"] .exploration-screen {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1) rotate(0);
+  transition-delay: 0s;
+}
+
+.mission-briefing {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: clamp(1.25rem, 5vw, 4rem);
+  background:
+    radial-gradient(ellipse at 50% 30%, #283e68 0, transparent 38%),
+    radial-gradient(1px 1px at 12% 18%, #fff0cf 90%, transparent) 0 0 / 127px 113px,
+    radial-gradient(1px 1px at 74% 69%, #a7f8d5 90%, transparent) 0 0 / 181px 153px,
+    linear-gradient(145deg, #090e20, #141b32 56%, #10152b);
+}
+
+.briefing-shell {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 46rem);
+  padding: clamp(1.5rem, 6vw, 3.75rem);
+  overflow: hidden;
+  border: 1px solid #7184aa;
+  border-radius: clamp(1.5rem, 4vw, 2.5rem);
+  background: linear-gradient(145deg, #202b49eb, #10172df2 70%);
+  box-shadow: 0 1.5rem 5rem #050818a8, inset 0 1px #ffffff25;
+  text-align: center;
+}
+
+.briefing-eyebrow, .briefing-crew > p, .briefing-footnote {
+  margin: 0;
+  color: var(--mint);
+  font-size: 0.76rem;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.briefing-eyebrow { position: relative; z-index: 1; }
+.briefing-eyebrow span, .briefing-footnote span { color: var(--gold); }
+.briefing-shell h1 {
+  position: relative;
+  z-index: 1;
+  margin: 0.5rem 0 0;
+  font-size: clamp(3rem, 11vw, 6.5rem);
+  font-weight: 950;
+  letter-spacing: -0.075em;
+  line-height: 0.95;
+  text-shadow: 0 5px #090e20;
+}
+.briefing-shell h1 span { color: var(--gold); }
+.briefing-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 35rem;
+  margin: 1.2rem auto 1.6rem;
+  color: #e2eaff;
+  font-size: clamp(1rem, 2.6vw, 1.2rem);
+}
+.briefing-crew {
+  position: relative;
+  z-index: 1;
+  padding: 1rem 1.15rem;
+  border: 1px solid #65759a8a;
+  border-radius: 1.1rem;
+  background: #0c1225a6;
+}
+.briefing-crew ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem 1.25rem;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 750;
+}
+.briefing-actions { position: relative; z-index: 1; display: grid; justify-items: center; gap: 0.65rem; margin-top: 1.4rem; }
+.launch-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 3.25rem;
+  padding: 0.7rem 1.5rem;
+  border: 2px solid #f5d69f;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--gold);
+  box-shadow: inset 0 2px #fff3d4, 0 5px #926a41, 0 9px #080e22;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 160ms ease, filter 160ms ease;
+}
+.launch-button:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.launch-button:active { transform: translateY(3px) scale(0.98); }
+.skip-briefing {
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.briefing-footnote { margin-top: 1rem; color: #9cadd2; font-size: 0.64rem; }
+.briefing-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: min(85vw, 34rem);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0.38;
+}
+.briefing-orbit__ring, .briefing-orbit__planet { position: absolute; display: block; border-radius: 50%; }
+.briefing-orbit__ring { inset: 8%; border: 1px solid #a7c7f080; box-shadow: 0 0 1.5rem #a7c7f020; transform: rotateX(68deg) rotate(-20deg); }
+.briefing-orbit__planet { inset: 23%; background: radial-gradient(circle at 34% 30%, #a7f8d5, #5275a2 42%, #172443 75%); box-shadow: inset -1.5rem -1rem 2rem #080c1dbb, 0 0 3rem #75b8ff32; }
+.mission-briefing.is-launching { animation: briefing-spin-away 1050ms cubic-bezier(.62, 0, .82, .22) both; pointer-events: none; }
+@keyframes briefing-spin-away {
+  0% { opacity: 1; transform: scale(1) rotate(0); }
+  24% { opacity: 1; transform: scale(0.92) rotate(70deg); }
+  100% { opacity: 0; transform: scale(0.02) rotate(720deg); }
+}
+
+@media (max-width: 35rem) {
+  .briefing-shell { padding: 1.5rem 1.1rem; }
+  .briefing-crew ul { gap: 0.35rem 0.8rem; font-size: 0.88rem; }
+  .briefing-eyebrow { font-size: 0.62rem; }
+  .briefing-copy { margin: 0.9rem auto 1rem; font-size: 0.96rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exploration-screen { transition: none; transform: none; }
+  .mission-briefing.is-launching { animation-duration: 1ms; }
+  .launch-button, .flight-arrow, .flight-arrow::before { transition: none; }
+  [data-turn] .orbit-trails i { animation: none; }
+}
+/* Motion direction: idle orbit, launch spin, then a soft cockpit landing. */
+.briefing-orbit__ring {
+  animation: orbit-drift 12s linear infinite;
+  transform-origin: center;
+}
+.briefing-orbit__planet { animation: planet-pulse 4.8s ease-in-out infinite; }
+.briefing-shell { transform-style: preserve-3d; transition: transform 950ms cubic-bezier(.16, 1, .3, 1), opacity 550ms ease; }
+.briefing-shell > *:not(.briefing-orbit) { transition: opacity 240ms ease, translate 320ms cubic-bezier(.2, .8, .2, 1); }
+.briefing-shell > *:nth-child(2) { transition-delay: 20ms; }
+.briefing-shell > *:nth-child(3) { transition-delay: 45ms; }
+.briefing-shell > *:nth-child(4) { transition-delay: 70ms; }
+.briefing-shell > *:nth-child(5) { transition-delay: 95ms; }
+.briefing-shell > *:nth-child(6) { transition-delay: 120ms; }
+.briefing-shell > *:nth-child(7) { transition-delay: 145ms; }
+.briefing-shell > *:nth-child(8) { transition-delay: 170ms; }
+.mission-briefing.is-launching {
+  clip-path: circle(160% at 50% 50%);
+  animation: briefing-iris-close 1120ms cubic-bezier(.72, 0, .84, .18) both;
+}
+.mission-briefing.is-launching .briefing-shell {
+  opacity: 0;
+  transform: translateY(-7vh) scale(.08) rotate(720deg) rotateX(18deg);
+  transition-duration: 930ms;
+  transition-timing-function: cubic-bezier(.68, 0, .86, .22);
+}
+.mission-briefing.is-launching .briefing-shell > *:not(.briefing-orbit) { opacity: 0; translate: 0 -14px; }
+.mission-briefing.is-launching .briefing-orbit__ring { animation: orbit-launch 900ms cubic-bezier(.3, 0, .9, .3) both; }
+.mission-briefing.is-launching .briefing-orbit__planet { animation: planet-launch 880ms cubic-bezier(.3, 0, .9, .3) both; }
+.mission-briefing.is-launching .launch-button { transform: scale(.94); filter: brightness(1.2); }
+
+@keyframes orbit-drift { to { rotate: 360deg; } }
+@keyframes planet-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.045; } }
+@keyframes orbit-launch {
+  0% { transform: rotateX(68deg) rotate(-20deg) scale(1); opacity: .38; }
+  100% { transform: rotateX(68deg) rotate(700deg) scale(1.7); opacity: 0; }
+}
+@keyframes planet-launch {
+  0% { transform: scale(1) rotate(0); opacity: .38; }
+  55% { opacity: .8; }
+  100% { transform: scale(.05) rotate(720deg); opacity: 0; }
+}
+@keyframes briefing-iris-close {
+  0% { clip-path: circle(160% at 50% 50%); opacity: 1; }
+  72% { clip-path: circle(125% at 50% 48%); opacity: 1; }
+  100% { clip-path: circle(0% at 50% 48%); opacity: 0; }
+}
+
+.exploration-screen { transform: scale(.975) translateY(1.2rem); filter: blur(7px); }
+[data-started="true"] .exploration-screen { transform: scale(1) translateY(0); filter: blur(0); }
+.porthole { opacity: 0; transform: scale(.58) rotate(-16deg); filter: blur(8px); }
+[data-started="true"] .porthole { animation: porthole-arrival 860ms 100ms cubic-bezier(.16, 1, .3, 1) both; }
+.flight-heading, .flight-controls, .flight-credit { opacity: 0; transform: translateY(14px); }
+[data-started="true"] .flight-heading { animation: cockpit-detail-arrival 520ms 280ms cubic-bezier(.2, .8, .2, 1) both; }
+[data-started="true"] .flight-controls { animation: cockpit-detail-arrival 520ms 390ms cubic-bezier(.2, .8, .2, 1) both; }
+[data-started="true"] .flight-credit { animation: cockpit-detail-arrival 520ms 500ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes porthole-arrival {
+  0% { opacity: 0; transform: scale(.58) rotate(-16deg); filter: blur(8px); }
+  72% { opacity: 1; transform: scale(1.035) rotate(1.5deg); filter: blur(0); }
+  88% { transform: scale(.99) rotate(-.4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); filter: blur(0); }
+}
+@keyframes cockpit-detail-arrival {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .briefing-orbit__ring, .briefing-orbit__planet { animation: none; }
+  .briefing-shell, .briefing-shell > *:not(.briefing-orbit) { transition: none; }
+  .mission-briefing.is-launching .briefing-shell { transform: none; }
+  .mission-briefing.is-launching .briefing-shell > *:not(.briefing-orbit) { translate: none; }
+  .exploration-screen { filter: none; }
+  [data-started="true"] .porthole, [data-started="true"] .flight-heading,
+  [data-started="true"] .flight-controls, [data-started="true"] .flight-credit { animation: none; opacity: 1; transform: none; filter: none; }
+}
+/* Cinematic opening crawl: perspective text over a moving star field. */
+.mission-briefing { background: #050914; }
+.mission-briefing::before, .mission-briefing::after {
+  position: absolute;
+  inset: -35%;
+  content: "";
+  pointer-events: none;
+}
+.mission-briefing::before {
+  opacity: .8;
+  background:
+    radial-gradient(1px 1px at 9% 12%, #fff 80%, transparent) 0 0 / 113px 127px,
+    radial-gradient(1px 1px at 64% 38%, #b8d5ff 75%, transparent) 0 0 / 157px 181px,
+    radial-gradient(1.5px 1.5px at 27% 82%, #fff0cf 70%, transparent) 0 0 / 223px 197px;
+  animation: crawl-star-drift 48s linear infinite;
+}
+.mission-briefing::after {
+  opacity: .5;
+  background: radial-gradient(ellipse at 50% 46%, #21376566 0, transparent 56%);
+}
+.briefing-shell--crawl {
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  width: min(100%, 48rem);
+  height: min(94svh, 52rem);
+  padding: clamp(1.1rem, 3.5vh, 2rem) clamp(1rem, 4vw, 2.5rem);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.briefing-shell--crawl .briefing-eyebrow {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 1px 8px #000;
+}
+.briefing-crawl {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  overflow: hidden;
+  perspective: 420px;
+  perspective-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 80%, transparent 100%);
+}
+.briefing-crawl__text {
+  width: min(100%, 35rem);
+  margin: 0 auto;
+  color: #ffd76a;
+  font-size: clamp(1.05rem, 2.4vw, 1.45rem);
+  font-weight: 650;
+  line-height: 1.75;
+  text-align: center;
+  text-shadow: 0 0 14px #f6bd4850;
+  transform: rotateX(24deg) translateY(105%);
+  transform-origin: 50% 100%;
+  animation: opening-crawl 27s linear both;
+}
+.briefing-crawl__text h1 {
+  margin: 0 0 1.5rem;
+  color: #ffd76a;
+  font-size: clamp(3rem, 10vw, 5.2rem);
+  letter-spacing: .03em;
+  line-height: .96;
+  text-transform: uppercase;
+  text-shadow: 0 0 22px #ffc94a55;
+}
+.briefing-crawl__text h1 span { color: #ffe69b; }
+.briefing-crawl__text p { margin: 0 0 1.5rem; }
+.briefing-crawl__text .briefing-crawl__lead {
+  margin: 0 auto 2rem;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-weight: 850;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+.briefing-crawl__text .briefing-crawl__crew-title {
+  margin: 2rem 0 .75rem;
+  font-weight: 900;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.briefing-crawl__text .briefing-crawl__crew { font-weight: 800; line-height: 1.9; }
+.briefing-shell--crawl .briefing-actions {
+  z-index: 3;
+  margin-top: .5rem;
+  padding-top: .75rem;
+  background: linear-gradient(to bottom, transparent, #050914cc 32%);
+}
+.briefing-shell--crawl .briefing-footnote { z-index: 3; }
+@keyframes opening-crawl {
+  0% { transform: rotateX(24deg) translateY(105%); }
+  100% { transform: rotateX(24deg) translateY(-175%); }
+}
+@keyframes crawl-star-drift {
+  from { transform: translateY(0); }
+  to { transform: translateY(12%); }
+}
+@media (max-width: 35rem) {
+  .briefing-shell--crawl { height: min(96svh, 52rem); padding-inline: .8rem; }
+  .briefing-crawl__text { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mission-briefing::before { animation: none; }
+  .briefing-crawl { overflow-y: auto; perspective: none; -webkit-mask-image: none; mask-image: none; }
+  .briefing-crawl__text { transform: none; animation: none; }
+}
+@keyframes planet-launch {
+  0% { transform: scale(1); opacity: .38; filter: blur(0); }
+  55% { transform: scale(1.14); opacity: .8; filter: blur(0); }
+  82% { transform: scale(.72); opacity: .45; filter: blur(2px); }
+  100% { transform: scale(.04); opacity: 0; filter: blur(10px); }
+}
+/* Keep the planet outside the card spin so it only fades and contracts. */
+.mission-briefing { isolation: isolate; }
+.briefing-orbit { z-index: 0; opacity: .18; }
+.briefing-shell--crawl { z-index: 1; }
+/* Start the opening crawl in view so it is readable on the first frame. */
+.briefing-crawl__text {
+  transform: rotateX(24deg) translateY(20%);
+  animation-duration: 28s;
+}
+@keyframes opening-crawl {
+  0% { transform: rotateX(24deg) translateY(20%); }
+  100% { transform: rotateX(24deg) translateY(-175%); }
+}
+/* Single primary launch control: a framed mission-console switch. */
+.briefing-shell--crawl { grid-template-rows: auto minmax(0, 1fr) auto; }
+.briefing-shell--crawl .briefing-actions {
+  margin-top: .75rem;
+  padding-top: .5rem;
+  background: none;
+}
+.launch-button {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 22rem);
+  min-height: 3.65rem;
+  justify-content: space-between;
+  padding: .8rem 1.15rem  .8rem 1.35rem;
+  overflow: hidden;
+  border: 1px solid #e8c66f;
+  border-radius: .7rem;
+  color: #ffe7a0;
+  background: linear-gradient(180deg, #1d2b45, #0c1428 75%);
+  box-shadow: inset 0 1px #ffffff25, inset 0 -3px #070d1d, 0 0 0 1px #070d1d, 0 0 1.2rem #e8b94b20;
+  font-size: .88rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  transition: color 220ms ease, background 220ms ease, box-shadow 220ms ease, transform 180ms ease;
+}
+.launch-button::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: linear-gradient(110deg, transparent 20%, #fff2bd24 48%, transparent 72%);
+  transform: translateX(-120%);
+  transition: transform 450ms ease;
+}
+.launch-button::after {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #ffffff1b;
+  border-radius: .45rem;
+  content: "";
+  pointer-events: none;
+}
+.launch-button__label { position: relative; z-index: 1; }
+.launch-button__arrow {
+  position: relative;
+  z-index: 1;
+  width: .68rem;
+  height: .68rem;
+  margin-right: .25rem;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 220ms ease;
+}
+.launch-button:hover {
+  color: #11182a;
+  background: linear-gradient(180deg, #ffe9a8, #e8bc5f);
+  box-shadow: inset 0 1px #fff9df, 0 0 1.8rem #ffd87562, 0 5px #8a642c;
+  transform: translateY(-2px);
+}
+.launch-button:hover::before { transform: translateX(120%); }
+.launch-button:hover .launch-button__arrow { transform: translateX(.2rem) rotate(45deg); }
+.launch-button:active { transform: translateY(2px) scale(.99); box-shadow: inset 0 2px #8a642c; }
+@media (prefers-reduced-motion: reduce) {
+  .launch-button, .launch-button::before, .launch-button__arrow { transition: none; }
+}
+/* Hold the launch control until viewers have seen the opening crawl. */
+.briefing-shell--crawl .briefing-actions {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: launch-control-reveal 520ms 10s cubic-bezier(.2, .8, .2, 1) forwards;
+}
+@keyframes launch-control-reveal {
+  to { visibility: visible; opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-force-motion="true"] .mission-briefing.is-launching { animation-duration: 1120ms; }
+  [data-force-motion="true"] .mission-briefing.is-launching .briefing-shell {
+    transform: translateY(-7vh) scale(.08) rotate(720deg) rotateX(18deg);
+    transition-duration: 930ms;
+  }
+  [data-force-motion="true"] .mission-briefing.is-launching .briefing-orbit__ring { animation: orbit-launch 900ms cubic-bezier(.3, 0, .9, .3) both; }
+  [data-force-motion="true"] .mission-briefing.is-launching .briefing-orbit__planet { animation: planet-launch 880ms cubic-bezier(.3, 0, .9, .3) both; }
 }

@@ -4,6 +4,9 @@ const destinations = [
 ];
 
 export function mount(root) {
+  const briefing = root.querySelector('[data-briefing]');
+  const launch = root.querySelector('[data-launch]');
+  const explorationScreen = root.querySelector('[data-exploration-screen]');
   const viewport = root.querySelector('[data-viewport]');
   const panel = root.querySelector('[data-status-panel]');
   const status = root.querySelector('[data-status]');
@@ -12,9 +15,39 @@ export function mount(root) {
   const title = root.querySelector('[data-destination]');
   const arrows = root.querySelectorAll('[data-direction]');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const forceIntro = new URLSearchParams(window.location.search).get('intro') === '1';
+  if (forceIntro) root.dataset.forceMotion = 'true';
+  let introAlreadySeen = false;
+  try {
+    introAlreadySeen = !forceIntro && window.localStorage.getItem('mission-namib-intro-seen') === 'true';
+    window.localStorage.setItem('mission-namib-intro-seen', 'true');
+  } catch {
+    // Storage can be unavailable in private or restricted browsing contexts.
+  }
   let controller;
   let orbit;
   let selected = 0;
+  let started = false;
+
+  function finishBriefing(event, focusTitle = true) {
+    if (event && event.target !== briefing) return;
+    briefing.removeEventListener('animationend', finishBriefing);
+    briefing.hidden = true;
+    if (focusTitle) title.focus({ preventScroll: true });
+  }
+
+  function beginMission(animate = true, focusTitle = true) {
+    if (started) return;
+    started = true;
+    root.dataset.started = 'true';
+    explorationScreen.inert = false;
+    if (!animate || (reducedMotion.matches && !forceIntro)) finishBriefing(undefined, focusTitle);
+    else {
+      briefing.classList.add('is-launching');
+      briefing.addEventListener('animationend', finishBriefing);
+    }
+    load();
+  }
 
   function showDestination() {
     title.textContent = destinations[selected].title;
@@ -71,6 +104,7 @@ export function mount(root) {
     }
   }
 
+  launch.addEventListener('click', () => beginMission());
   arrows.forEach((arrow) => arrow.addEventListener('click', () => turn(Number(arrow.dataset.direction))));
   root.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -82,5 +116,6 @@ export function mount(root) {
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) controller?.abort();
   });
-  load();
+
+  if (introAlreadySeen) beginMission(false, false);
 }
