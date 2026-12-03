@@ -24,9 +24,16 @@ export function createCamp(parent) {
   const viewport = section.querySelector('[data-camp-viewport]');
   const status = section.querySelector('[data-camp-status]');
   const retry = section.querySelector('[data-camp-retry]');
-  const checklist = createChecklist(section, { onFocus: (zone) => view?.focus(zone) });
-  let controller;
+  // Dernières valeurs demandées, rejouées quand la scène 3D devient prête.
+  const memory = new Map();
+  const send = (name) => (...values) => {
+    memory.set(name, values);
+    view?.[name](...values);
+  };
+  const world = { dirt: send('dirt'), robot: send('robot'), aim: send('aim') };
   let view;
+  const checklist = createChecklist(section, { onFocus: (zone) => view?.focus(zone), world });
+  let controller;
 
   async function show() {
     controller?.abort();
@@ -57,6 +64,7 @@ export function createCamp(parent) {
         onAnchors: checklist.place,
         onReady: (ready) => {
           view = ready;
+          memory.forEach((values, name) => view[name](...values));
           view.focus(checklist.current());
         },
       });

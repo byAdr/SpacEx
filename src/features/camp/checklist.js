@@ -27,7 +27,10 @@ const zones = [
   { id: 'departure', label: 'Départ', title: 'Départ du raid' },
 ];
 
-export function createChecklist(root, { onFocus } = {}) {
+const idleWorld = { dirt() {}, robot() {}, aim() {} };
+const icons = { water: '💧', food: '🥫', radio: '📻', phone: '📱', medkit: '⛑️', science: '🔬' };
+
+export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
   const store = createStore(data, { storage: browserStorage() });
   const hotspots = element('nav', '', 'camp-hotspots');
   hotspots.setAttribute('aria-label', 'Éléments du camp');
@@ -148,7 +151,7 @@ export function createChecklist(root, { onFocus } = {}) {
       return row(task.label, current.done ? 'Terminée' : `Fait. Prochaine échéance : ${time}`, true);
     }
     const card = row(task.label, `Échéance : ${time}`, false);
-    card.append(play(`${task.id}:${current.occurrence}`, games[task.id], () => store.completeTask(task.id), `${task.label} : réussi.`));
+    card.append(play(`${task.id}:${current.occurrence}`, (win) => games[task.id](win, world), () => store.completeTask(task.id), `${task.label} : réussi.`));
     return card;
   }
 
@@ -156,9 +159,6 @@ export function createChecklist(root, { onFocus } = {}) {
     const current = store.get().items[item.id];
     const problem = problemOf(item);
     const detail = `${item.critical ? 'Critique' : 'Facultatif'} · ${problem ?? 'prêt'}`;
-    if (!current.checked) {
-      return row(item.label, detail, false, button(`item-${item.id}`, 'Contrôler', () => store.checkItem(item.id), `${item.label} : contrôle effectué.`));
-    }
     const node = row(item.label, detail, !problem);
     if (problem) {
       const build = item.perDay
@@ -169,19 +169,64 @@ export function createChecklist(root, { onFocus } = {}) {
     return node;
   }
 
+  // Sac : glisser (ou toucher) chaque objet pour le ranger et le contrôler.
+  function bag() {
+    const state = store.get();
+    const view = element('div', '', 'camp-bag-view');
+    const table = element('div', '', 'camp-table');
+    const sack = element('div', '', 'camp-bag');
+    const inside = element('div', '', 'camp-bag-inside');
+    sack.append(element('strong', 'Sac de raid'), inside);
+    const pack = (id) => {
+      if (!data.items.some((item) => item.id === id) || state.items[id].checked) return;
+      store.checkItem(id);
+      announce.textContent = `${data.items.find((item) => item.id === id).label} rangé dans le sac.`;
+      render();
+      (body.querySelector(`[data-item="${id}"]`) ?? title).focus();
+    };
+    data.items.forEach((item) => {
+      const packed = state.items[item.id].checked;
+      const node = element('button', '', 'camp-object');
+      node.type = 'button';
+      node.dataset.item = item.id;
+      node.append(element('b', icons[item.id]), element('span', packed ? `${problemOf(item) ? '⚠' : '✔'} ${item.label}` : item.label));
+      if (packed) {
+        node.addEventListener('click', () => body.querySelector(`[data-detail="${item.id}"]`)?.scrollIntoView({ block: 'nearest' }));
+        inside.append(node);
+      } else {
+        node.draggable = true;
+        node.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', item.id));
+        node.addEventListener('click', () => pack(item.id));
+        table.append(node);
+      }
+    });
+    sack.addEventListener('dragover', (event) => event.preventDefault());
+    sack.addEventListener('drop', (event) => {
+      event.preventDefault();
+      pack(event.dataTransfer.getData('text/plain'));
+    });
+    const fixes = element('ul', '', 'camp-list');
+    data.items.filter((item) => state.items[item.id].checked && problemOf(item)).forEach((item) => {
+      const node = itemRow(item);
+      node.dataset.detail = item.id;
+      fixes.append(node);
+    });
+    view.append(element('p', 'Glissez les objets dans le sac, ou touchez-les.'), table, sack, fixes);
+    return view;
+  }
+
   function content(zone) {
+    if (zone.id === 'pack') return bag();
     const list = element('ul', '', 'camp-list');
     if (zone.tasks) {
       list.append(...data.tasks.filter((task) => zone.tasks.includes(task.id)).map(taskCard));
-    } else if (zone.id === 'pack') {
-      list.append(...data.items.map(itemRow));
     } else if (zone.id === 'radio') {
       const radio = data.items.find((item) => item.id === 'radio');
       const done = store.get().radioTest === 'received';
       const blocked = Boolean(problemOf(radio));
       const detail = done ? 'Signal reçu (simulé)' : blocked ? 'Ouvrez le sac : la radio doit être contrôlée et rechargée.' : 'Prêt à régler';
       const node = row('Test radio', detail, done);
-      if (!done && !blocked) node.append(play('radio-test', tuning, () => store.testRadio(), 'Signal radio reçu.'));
+      if (!done && !blocked) node.append(play('radio-test', (win) => tuning(win, world), () => store.testRadio(), 'Signal radio reçu.'));
       list.append(node);
     } else {
       const done = store.get().step === 'depart-valide';
@@ -194,7 +239,7 @@ export function createChecklist(root, { onFocus } = {}) {
         go.disabled = blockers.length > 0;
         list.append(go);
       }
-      list.append(button('reset', 'Recommencer la mission', () => { store.reset(); running.clear(); }, 'Mission réinitialisée.'));
+      list.append(button('reset', 'Recommencer la mission', () => { store.reset(); running.clear(); world.robot({ x: 2, y: 4, turn: 0 }); world.aim(0, 0); }, 'Mission réinitialisée.'));
     }
     return list;
   }
@@ -205,6 +250,8 @@ export function createChecklist(root, { onFocus } = {}) {
       markers[index].textContent = `${ok ? '✔' : '⚠'} ${zone.label}`;
       markers[index].classList.toggle('is-ok', ok);
     });
+    if (!isDue('solar')) world.dirt(0);
+    else if (!running.has(`solar:${store.get().tasks.solar.occurrence}`)) world.dirt(1);
     const next = nextZone();
     const index = next ? zones.indexOf(next) + 1 : zones.length;
     guide.textContent = next ? `Prochaine action (${index}/${zones.length}) : ${next.title} →` : '✔ Camp prêt, départ validé';

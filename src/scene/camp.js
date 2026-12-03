@@ -1,6 +1,6 @@
 import {
   AmbientLight, Box3, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
-  DodecahedronGeometry, Group, InstancedMesh, LoadingManager, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  DodecahedronGeometry, Group, InstancedMesh, LoadingManager, Mesh, Raycaster, TorusGeometry, MeshBasicMaterial, MeshLambertMaterial,
   Object3D, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
@@ -223,6 +223,101 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
   buildDecor(scene);
   const gear = buildGear(scene);
 
+  // Chaque équipement a un pivot pour pouvoir bouger avec son modèle.
+  const pivots = {};
+  for (const [slot, group] of Object.entries(gear)) {
+    const [x, , z] = ANCHORS[slot];
+    pivots[slot] = new Group();
+    pivots[slot].position.set(x, 0, z);
+    scene.add(pivots[slot]);
+    scene.updateMatrixWorld(true);
+    pivots[slot].attach(group);
+  }
+
+  // Sable posé sur la surface réelle du panneau, trouvée par lancer de rayons.
+  const sand = new Group();
+  scene.add(sand);
+  let dirtLevel = 1;
+  const sandGeometry = new DodecahedronGeometry(0.15);
+  const sandMaterial = new MeshLambertMaterial({ color: '#f0cf98', flatShading: true });
+  function showSand() {
+    sand.children.forEach((grain, index) => { grain.visible = index < Math.ceil(sand.children.length * dirtLevel); });
+  }
+  function coverPanel() {
+    sand.clear();
+    scene.updateMatrixWorld(true);
+    const ray = new Raycaster();
+    const [cx, , cz] = ANCHORS.solar;
+    for (let i = 0; i < 90; i += 1) {
+      const x = cx + Math.sin(i * 12.9898) * 1;
+      const z = cz + Math.cos(i * 78.233) * 0.8;
+      ray.set(new Vector3(x, 6, z), new Vector3(0, -1, 0));
+      const hit = ray.intersectObject(pivots.solar, true)[0];
+      if (!hit) continue;
+      const grain = new Mesh(sandGeometry, sandMaterial);
+      grain.position.copy(hit.point);
+      grain.scale.set(1, 0.3, 1);
+      grain.rotation.y = i;
+      sand.add(grain);
+    }
+    showSand();
+  }
+  coverPanel();
+
+  // Ondes de l’antenne.
+  const waves = new Group();
+  const waveMaterial = new MeshBasicMaterial({ color: '#ff8d82' });
+  for (let i = 1; i <= 3; i += 1) {
+    const ring = new Mesh(new TorusGeometry(0.25 * i, 0.03, 6, 24), waveMaterial);
+    ring.position.y = 2.3 + i * 0.3;
+    ring.rotation.x = Math.PI / 2;
+    waves.add(ring);
+  }
+  waves.position.set(ANCHORS.radio[0], 0, ANCHORS.radio[2]);
+  waves.visible = false;
+  scene.add(waves);
+
+  // Parcours du robot : mêmes cases que la carte du mini-jeu.
+  const cell = (x, y) => [ANCHORS.robot[0] + (x - 2) * 0.8, ANCHORS.robot[2] + (y - 4) * 0.8];
+  const course = new Group();
+  const stone = new DodecahedronGeometry(0.28);
+  const stoneMaterial = new MeshLambertMaterial({ color: '#7d452c', flatShading: true });
+  for (const [x, y] of [[1, 3], [2, 2], [3, 2], [1, 1]]) {
+    const rock = new Mesh(stone, stoneMaterial);
+    const [px, pz] = cell(x, y);
+    rock.position.set(px, groundHeight(px, pz) + 0.18, pz);
+    course.add(rock);
+  }
+  const [flagX, flagZ] = cell(3, 0);
+  const flag = new Mesh(new ConeGeometry(0.22, 0.8, 4), new MeshBasicMaterial({ color: '#ff5d52' }));
+  flag.position.set(flagX, groundHeight(flagX, flagZ) + 0.4, flagZ);
+  course.add(flag);
+  course.visible = false;
+  scene.add(course);
+
+  // Une seule boucle pour les déplacements des équipements.
+  const tweens = new Map();
+  let ticking;
+  function tick(now) {
+    tweens.forEach((tween, key) => {
+      const progress = Math.min(1, Math.max(0, (now - tween.start) / tween.duration));
+      tween.step(progress);
+      if (progress === 1) tweens.delete(key);
+    });
+    draw();
+    ticking = tweens.size ? requestAnimationFrame(tick) : null;
+  }
+  function animate(key, step) {
+    if (reducedMotion.matches) {
+      step(1);
+      draw();
+      return;
+    }
+    tweens.set(key, { start: performance.now(), duration: 350, step });
+    ticking ??= requestAnimationFrame(tick);
+  }
+  signal.addEventListener('abort', () => cancelAnimationFrame(ticking), { once: true });
+
   function draw() {
     if (signal.aborted) return;
     camera.position.copy(eye);
@@ -239,6 +334,10 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
     const pull = Math.max(1, 1.4 / camera.aspect);
     if (!focused) return { eye: new Vector3(0, 5.2 * pull, 11.5 * pull), look: new Vector3(0, 0.6, 0) };
     const [x, y, z] = ANCHORS[focused];
+    if (focused === 'robot') {
+      const center = new Vector3(x, 0.2, z - 1.4);
+      return { eye: center.clone().add(new Vector3(0, 5 * pull, 4.2 * pull)), look: center };
+    }
     const target = new Vector3(x, y * 0.5, z);
     return { eye: target.clone().add(new Vector3(0, 1.5 * pull, 4 * pull)), look: target };
   }
@@ -265,6 +364,7 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
     camera.aspect = width / height;
     // Sur grand écran, l'objet zoomé reste visible à gauche du panneau.
     if (focused && width > 720) camera.setViewOffset(width, height, 208, 0, width, height);
+    else if (focused) camera.setViewOffset(width, height, 0, height * 0.28, width, height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
@@ -275,11 +375,37 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
   observer.observe(viewport);
   resize();
   onReady?.({
+    dirt(level) {
+      dirtLevel = level;
+      showSand();
+      draw();
+    },
+    robot({ x, y, turn }) {
+      const mover = pivots.robot;
+      const [px, pz] = cell(x, y);
+      const from = { x: mover.position.x, z: mover.position.z, angle: mover.rotation.y };
+      const angle = -turn * (Math.PI / 2);
+      animate('robot', (t) => {
+        mover.position.x = from.x + (px - from.x) * t;
+        mover.position.z = from.z + (pz - from.z) * t;
+        mover.rotation.y = from.angle + (angle - from.angle) * t;
+      });
+    },
+    aim(value, strength) {
+      const dish = pivots.radio;
+      const from = dish.rotation.y;
+      const angle = (value - 0.5) * Math.PI * 1.6;
+      waves.visible = strength > 0;
+      waves.children.forEach((ring, index) => { ring.visible = strength > index * 0.33; });
+      waveMaterial.color.set(strength === 1 ? '#2fbf8f' : strength > 0.6 ? '#f2a93b' : '#e5554a');
+      animate('radio', (t) => { dish.rotation.y = from + (angle - from) * t; });
+    },
     focus(id) {
       const next = ANCHORS[id] ? id : null;
       if (next === focused) return;
       const start = { eye: eye.clone(), look: look.clone() };
       focused = next;
+      course.visible = next === 'robot';
       resize();
       eye.copy(start.eye);
       look.copy(start.look);
@@ -302,13 +428,19 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
     const base = normalize(model, size, rx);
     for (const [x, z, angle] of at) {
       const copy = base.clone();
-      copy.position.set(x, groundHeight(x, z), z);
       copy.rotation.y = angle;
-      scene.add(copy);
+      if (slot) {
+        copy.position.y = groundHeight(x, z);
+        pivots[slot].add(copy);
+      } else {
+        copy.position.set(x, groundHeight(x, z), z);
+        scene.add(copy);
+      }
     }
     if (slot) {
       dispose(gear[slot]);
-      scene.remove(gear[slot]);
+      gear[slot].removeFromParent();
+      if (slot === 'solar') coverPanel();
     }
     draw();
   }));

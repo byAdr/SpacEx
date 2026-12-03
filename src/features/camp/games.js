@@ -65,88 +65,124 @@ function health(onWin) {
   return box;
 }
 
-// Panneau : chaque plaque de sable demande un à trois coups de brosse.
-function solar(onWin) {
-  const { box, message } = frame('Brossez toutes les plaques jusqu’à retirer le sable.');
-  const grid = element('div', '', 'camp-grid');
-  const layers = [2, 1, 3, 2, 3, 2, 1, 3, 2, 1, 3, 2];
-  const total = layers.reduce((sum, value) => sum + value, 0);
-  let left = total;
-  layers.forEach((start, index) => {
-    let layer = start;
-    const tile = action('', () => {
-      if (!layer) return;
-      layer -= 1;
-      left -= 1;
-      paint();
-      message.textContent = `Panneau propre à ${Math.round((1 - left / total) * 100)} %`;
-      if (!left) onWin();
-    }, 'camp-tile');
-    function paint() {
-      tile.dataset.layer = layer;
-      tile.textContent = layer ? '░'.repeat(layer) : '✔';
-      tile.setAttribute('aria-label', `Plaque ${index + 1} : ${layer ? `${layer} couche(s) de sable` : 'propre'}`);
+// Panneau : frotter le sable à la souris ou au doigt. Le panneau 3D se nettoie en même temps.
+function solar(onWin, world) {
+  const { box, message } = frame('Frottez le panneau avec la souris ou le doigt pour retirer le sable.');
+  const columns = 8;
+  const rows = 5;
+  const sand = new Array(columns * rows).fill(2);
+  const surface = element('div', '', 'camp-solar');
+  const cells = sand.map(() => element('i'));
+  surface.append(...cells);
+  surface.setAttribute('aria-hidden', 'true');
+  const meter = element('progress');
+  meter.max = 100;
+  let done = false;
+  let last = -1;
+
+  function update() {
+    const clean = Math.round((1 - sand.reduce((sum, value) => sum + value, 0) / (sand.length * 2)) * 100);
+    meter.value = clean;
+    message.textContent = `Production solaire : ${clean} % (simulée)`;
+    cells.forEach((cell, index) => { cell.style.opacity = sand[index] / 2; });
+    world.dirt(1 - clean / 100);
+    if (clean === 100 && !done) {
+      done = true;
+      onWin();
     }
-    paint();
-    grid.append(tile);
+  }
+  function brush(index) {
+    if (done || !sand[index]) return;
+    sand[index] -= 1;
+    update();
+  }
+  function rub(event) {
+    const area = surface.getBoundingClientRect();
+    const x = Math.floor(((event.clientX - area.left) / area.width) * columns);
+    const y = Math.floor(((event.clientY - area.top) / area.height) * rows);
+    const index = x < 0 || y < 0 || x >= columns || y >= rows ? -1 : y * columns + x;
+    if (index !== last && index >= 0) brush(index);
+    last = index;
+  }
+  surface.addEventListener('pointerdown', (event) => {
+    surface.setPointerCapture(event.pointerId);
+    last = -1;
+    rub(event);
   });
-  box.append(grid, message);
+  surface.addEventListener('pointermove', (event) => {
+    if (surface.hasPointerCapture(event.pointerId)) rub(event);
+  });
+  const sweep = action('Brosser une bande (clavier)', () => {
+    const row = Math.floor(sand.findIndex((value) => value) / columns);
+    for (let x = 0; x < columns; x += 1) brush(row * columns + x);
+  });
+  update();
+  box.append(surface, meter, sweep, message);
   return box;
 }
 
-// Robot : mémoriser puis refaire la séquence de retour au camp.
-function robot(onWin) {
-  const { box, message } = frame('Test du retour automatique : mémorisez la séquence, puis refaites-la. 3 manches.');
-  const moves = ['↑', '←', '→', '↓'];
-  const names = ['Avancer', 'Gauche', 'Droite', 'Reculer'];
-  const screen = element('p', '?', 'camp-screen');
-  const pad = element('div', '', 'camp-choices');
-  let round = 1;
-  let sequence = [];
-  let position = 0;
+// Robot : le piloter jusqu’à la balise en évitant les rochers. Le robot 3D suit.
+function robot(onWin, world) {
+  const { box, message } = frame('Pilotez QrX16 jusqu’à la balise 🚩 en évitant les rochers. Les flèches du clavier fonctionnent aussi.');
+  const size = 5;
+  const rocks = ['1,3', '2,2', '3,2', '1,1'];
+  const goal = '3,0';
+  const headings = [[0, -1, '▲'], [1, 0, '▶'], [0, 1, '▼'], [-1, 0, '◀']];
+  let pose = { x: 2, y: 4, turn: 0 };
+  let done = false;
+  const map = element('div', '', 'camp-map');
+  map.setAttribute('role', 'img');
+  const cells = Array.from({ length: size * size }, () => element('span'));
+  map.append(...cells);
 
-  const show = action('Voir la séquence', () => {
-    sequence = Array.from({ length: round + 2 }, () => Math.floor(Math.random() * moves.length));
-    position = 0;
-    show.disabled = true;
-    keys.forEach((key) => { key.disabled = true; });
-    message.textContent = `Manche ${round}/3 : regardez.`;
-    let step = 0;
-    const timer = setInterval(() => {
-      if (step === sequence.length * 2) {
-        clearInterval(timer);
-        screen.textContent = '?';
-        keys.forEach((key) => { key.disabled = false; });
-        message.textContent = 'À vous.';
+  function paint() {
+    cells.forEach((cell, index) => {
+      const x = index % size;
+      const y = Math.floor(index / size);
+      const here = x === pose.x && y === pose.y;
+      const key = `${x},${y}`;
+      cell.textContent = here ? headings[((pose.turn % 4) + 4) % 4][2] : rocks.includes(key) ? '🪨' : key === goal ? '🚩' : '';
+      cell.className = here ? 'is-robot' : '';
+    });
+    map.setAttribute('aria-label', `Robot colonne ${pose.x + 1}, ligne ${pose.y + 1}. Balise colonne 4, ligne 1.`);
+    world.robot(pose);
+  }
+  function drive(step, turn) {
+    if (done) return;
+    if (turn) {
+      pose = { ...pose, turn: pose.turn + turn };
+      message.textContent = turn > 0 ? 'Rotation à droite.' : 'Rotation à gauche.';
+    } else {
+      const [dx, dy] = headings[((pose.turn % 4) + 4) % 4];
+      const x = pose.x + dx * step;
+      const y = pose.y + dy * step;
+      if (x < 0 || y < 0 || x >= size || y >= size || rocks.includes(`${x},${y}`)) {
+        message.textContent = 'Obstacle ! Le robot s’arrête.';
         return;
       }
-      screen.textContent = step % 2 ? '·' : `${moves[sequence[step / 2]]} ${names[sequence[step / 2]]}`;
-      step += 1;
-    }, 450);
+      pose = { ...pose, x, y };
+      message.textContent = step > 0 ? 'Le robot avance.' : 'Le robot recule.';
+    }
+    paint();
+    if (`${pose.x},${pose.y}` === goal) {
+      done = true;
+      onWin();
+    }
+  }
+  const controls = [
+    ['↑ Avancer', 'ArrowUp', 1, 0], ['↶ Gauche', 'ArrowLeft', 0, -1],
+    ['↷ Droite', 'ArrowRight', 0, 1], ['↓ Reculer', 'ArrowDown', -1, 0],
+  ];
+  const pad = element('div', '', 'camp-pad');
+  pad.append(...controls.map(([label, , step, turn]) => action(label, () => drive(step, turn))));
+  box.addEventListener('keydown', (event) => {
+    const control = controls.find(([, key]) => key === event.key);
+    if (!control) return;
+    event.preventDefault();
+    drive(control[2], control[3]);
   });
-  const keys = moves.map((move, index) => {
-    const key = action(`${move} ${names[index]}`, () => {
-      if (index !== sequence[position]) {
-        message.textContent = 'Erreur. Revoyez une nouvelle séquence.';
-      } else {
-        position += 1;
-        message.textContent = `${position} / ${sequence.length}`;
-        if (position < sequence.length) return;
-        round += 1;
-        if (round > 3) {
-          onWin();
-          return;
-        }
-        message.textContent = 'Manche réussie.';
-      }
-      keys.forEach((other) => { other.disabled = true; });
-      show.disabled = false;
-    });
-    key.disabled = true;
-    return key;
-  });
-  pad.append(...keys);
-  box.append(screen, show, pad, message);
+  paint();
+  box.append(map, pad, message);
   return box;
 }
 
@@ -193,33 +229,35 @@ export const games = {
   ]),
 };
 
-// Radio : trouver la fréquence où le signal est le plus fort, puis la verrouiller.
-export function tuning(onWin) {
-  const { box, message } = frame('Déplacez le curseur jusqu’à un signal de 100 %, puis verrouillez. Fréquence simulée.');
-  const target = 20 + Math.floor(Math.random() * 61);
+// Antenne : l’orienter jusqu’au signal maximal. La parabole 3D pivote avec le curseur.
+export function tuning(onWin, world) {
+  const { box, message } = frame('Faites pivoter l’antenne jusqu’à un signal de 100 %, puis verrouillez. Signal simulé.');
+  const target = 20 + 5 * Math.floor(Math.random() * 13);
   const slider = element('input');
   slider.type = 'range';
   slider.min = 0;
   slider.max = 100;
+  slider.step = 1;
   slider.value = 0;
-  slider.setAttribute('aria-label', 'Réglage de la fréquence');
-  const meter = element('progress');
-  meter.max = 100;
+  slider.setAttribute('aria-label', 'Orientation de l’antenne');
+  const bars = element('div', '', 'camp-bars');
+  bars.setAttribute('aria-hidden', 'true');
+  bars.append(...Array.from({ length: 10 }, () => element('i')));
   const read = element('p', '', 'camp-screen');
-  const strength = () => Math.max(0, 100 - Math.abs(slider.value - target) * 4);
+  const strength = () => Math.max(0, 100 - Math.abs(slider.value - target) * 3);
   const update = () => {
-    meter.value = strength();
-    read.textContent = `Signal ${strength()} %`;
+    const value = strength();
+    [...bars.children].forEach((bar, index) => bar.classList.toggle('is-on', value > index * 10));
+    read.textContent = `Signal ${value} %`;
+    world.aim(slider.value / 100, value / 100);
   };
   slider.addEventListener('input', update);
-  const lock = element('button', 'Verrouiller la fréquence', 'camp-button');
-  lock.type = 'button';
-  lock.addEventListener('click', () => {
+  const lock = action('Verrouiller la liaison', () => {
     if (strength() === 100) onWin();
-    else message.textContent = 'Signal trop faible, affinez le réglage.';
+    else message.textContent = 'Signal trop faible, ajustez l’orientation.';
   });
   update();
-  box.append(slider, meter, read, lock, message);
+  box.append(bars, read, slider, lock, message);
   return box;
 }
 
