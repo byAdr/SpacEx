@@ -15,7 +15,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
     <main id="content">
         <?php if ($assets !== null): ?>
             <?php require __DIR__ . '/../src/features/exploration/view.php'; ?>
-            <noscript><p>Activez JavaScript pour observer la Terre et la Lune.</p></noscript>
+            <noscript><p class="visually-hidden">Activez JavaScript pour observer la Terre et la Lune.</p></noscript>
         <?php else: ?>
             <h1>Mission Namib</h1>
             <p role="alert">Les fichiers du site sont indisponibles. Exécutez npm run build puis rechargez la page.</p>

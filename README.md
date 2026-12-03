@@ -1,6 +1,6 @@
 # Mission Namib
 
-Exploration spatiale interactive pour la Nuit de l’Info 2026. Depuis le hublot de l’ISS, on fait défiler la Terre et la Lune pour observer le désert du Namib et la base lunaire. Le site tient sur une seule page, servie à la racine. Il utilise les modèles low poly fournis dans le dépôt et fonctionne avec des ressources locales.
+Exploration interactive pour la Nuit de l’Info 2026. Le vaisseau part de la gauche et suit un trajet en pointillés qui passe par la Terre, l’ISS et la Lune. Cliquez sur une destination pour y envoyer le vaisseau et découvrir son aperçu en gros plan.
 
 ## Démarrer
 
@@ -16,27 +16,30 @@ Ouvrez http://127.0.0.1:8000/. Sous PowerShell, utilisez `npm.cmd` si nécessair
 
 ## Périmètre et structure pour les assistants IA
 
-Le périmètre de `core` est le carrousel 3D d’exploration. Les anciens écrans de mission, le routeur par fragments, la sauvegarde et l’API du prototype ont été retirés. Les deux destinations sont des états du carrousel. Leur sélection reste sur la page principale. La Terre et son libellé « Désert du Namib » sont affichés au démarrage.
+La page racine affiche les trois destinations ensemble. Les liens et les annonces d’arrivée sont accessibles au clavier et aux lecteurs d’écran.
 
 | Chemin | Responsabilité |
 | --- | --- |
 | `public/index.php`, `app/assets.php`, `app/layout.php` | Servir le document PHP, lire le manifeste Vite et inclure la vue d’exploration. |
-| `src/main.js` | Charger le CSS de la page et monter l’exploration depuis `[data-exploration]`. |
-| `src/features/exploration/view.php` | Décrire le hublot, les flèches accessibles, le libellé de destination, le chargement et le bouton de reprise. |
-| `src/features/exploration/index.js` | Gérer la destination active, les flèches clavier, le chargement à la demande et les erreurs. Mettre à jour la région `aria-live` à la fin de la rotation. |
-| `src/features/exploration/view.css` | Dessiner le cadre, la vitre et le ciel. Animer les traînées cartoon et la pression des boutons selon `data-turn`. |
-| `src/scene/orbit.js` | Charger et centrer les modèles, cadrer le hublot, calculer une rotation 3D d’un demi-tour et libérer WebGL. |
-| `src/scene/orbit.test.js` | Vérifier le chargement des fichiers réels et les positions du carrousel. |
-| `Assets/earth.glb`, `Assets/moon.fbx` | Sources des deux modèles low poly. Vite les copie au build grâce aux imports `?url`. |
+| `src/main.js` | Charger les styles et monter l’exploration depuis `[data-exploration]`. |
+| `src/features/exploration/view.php` | Afficher les liens de destination, l’aperçu et la relance en cas d’erreur. |
+| `src/features/exploration/index.js` | Charger le moteur à la demande, synchroniser les liens et ouvrir l’aperçu à l’arrivée. |
+| `src/features/exploration/view.css` | Dessiner le champ d’étoiles, les traînées et le halo d’arrivée. |
+| `src/scene/orbit.js` | Charger les modèles, calculer le trajet et piloter le vaisseau et la caméra. |
+| `src/scene/orbit.test.js` | Vérifier les modèles, l’ordre des destinations et les phases du vol. |
+| `Assets/earth.glb`, `Assets/moon.fbx`, `Assets/spaceship.obj` | Modèles low poly copiés par Vite grâce aux imports `?url`. |
 
 ### Contrats à préserver
 
-- `mountOrbit({ viewport, signal, onContextLost, selected })` crée le rendu et fournit `turn(direction, immediate, onDone)`. La direction vaut `-1` ou `1`. Une destination occupe l’avant du hublot et un changement effectue un demi-tour dans la direction choisie.
-- Le JavaScript de la vue déclenche la 3D et les effets CSS ensemble. `prefers-reduced-motion` rend le changement immédiat et coupe les traînées. Les boutons conservent leur focus pendant la rotation.
-- Une tentative de chargement possède un `AbortController`. En cas de perte du contexte ou d’échec de ressource, la vue propose « Réessayer ». L’annulation arrête les téléchargements et le rendu et libère les ressources.
+- `mountOrbit({ viewport, signal, onContextLost, onFrame })` fournit `navigate(stop, immediate, onDone)`. Les étapes 1 à 3 correspondent à la Terre, l’ISS et la Lune. L’étape 0 rétablit la carte en gardant la position du vaisseau. `onFrame` transmet la projection du vaisseau et des destinations à l’interface.
+- Un nouveau choix remplace le vol en cours. `prefers-reduced-motion` rend l’arrivée immédiate et désactive la traînée, le halo et les étoiles filantes.
+- La vue propose « Réessayer » si WebGL ou un modèle échoue. L’annulation arrête les téléchargements et libère le moteur, le contexte et les modèles.
+- Les liens `#/camp`, `#/iss` et `#/lune` ouvrent les aperçus des destinations. Ils restent visibles sous le bouton de relance en cas d’échec de la 3D. Le vaisseau se charge séparément.
 - Conserver les modèles fournis dans `Assets/`. Régler la taille, l’orientation et l’éclairage dans le moteur. Ajouter les effets décoratifs dans le CSS.
 
-Le modèle de la Terre est fourni sous licence CC BY 4.0, créditée dans la page. Les tailles, le relief et les distances sont stylisés. [Low Poly Earth par Konstantin Keller](https://sketchfab.com/3d-models/low-poly-earth-c99483d5e2a94ca8b4f3579145584beb), [licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+Le modèle de la Terre est fourni par Konstantin Keller sous licence CC BY 4.0. Il est cadré, mis à l’échelle et éclairé par le moteur. Les tailles, le relief et les distances sont stylisés. [Low Poly Earth](https://sketchfab.com/3d-models/low-poly-earth-c99483d5e2a94ca8b4f3579145584beb), [licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Le vaisseau `Lo_poly_Spaceship_01` est une création de Liz Reddington sous licence CC BY 3.0. Le moteur adapte son échelle, son orientation et ses couleurs. [Liz Reddington sur Poly Pizza](https://poly.pizza/u/Liz%20Reddington), [licence CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
 ## Vérifier un changement
 
@@ -50,4 +53,4 @@ php -l app/layout.php
 php -l src/features/exploration/view.php
 ```
 
-Dans le navigateur, basculez de la Terre vers la Lune puis revenez vers la Terre. Vérifiez le clic, le tactile à 360 px, la navigation avec Tab puis Flèche gauche et Flèche droite, le mode de mouvement réduit et la relance après un échec WebGL ou de chargement de modèle.
+Dans le navigateur, vérifiez les quatre positions en portrait et en paysage. Sélectionnez une destination à la souris, au clavier ou au toucher. Le vaisseau suit les pointillés avant le zoom. Changez de destination pendant le vol, revenez à la carte depuis l’aperçu et vérifiez le mouvement réduit ainsi que les liens de secours avec WebGL désactivé.
