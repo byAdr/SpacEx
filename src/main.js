@@ -1,4 +1,4 @@
-import './features/exploration/view.css';
-import { mount } from './features/exploration/index.js';
+import { mountIntro } from './features/intro/index.js';
+import './features/intro/view.css';
 
-mount(document.querySelector('[data-exploration]'));
+mountIntro(document.querySelector('[data-mission-intro]'));
