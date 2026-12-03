@@ -1,38 +1,48 @@
 import './camp.css';
+import { createChecklist } from './checklist.js';
 
 export function createCamp(parent) {
   const section = document.createElement('section');
   section.hidden = true;
   section.className = 'camp';
   section.innerHTML = `
-    <a class="camp-button" href="#/exploration">← Retour au globe</a>
-    <header>
-      <p class="camp-kicker">Mission Namib</p>
-      <h1>Camp dans le Namib</h1>
-      <p>Préparer le raid de 4 jours : Sesriem → Dune 45 → Sossusvlei.</p>
-    </header>
     <div class="camp-viewport" data-camp-viewport></div>
-    <p data-camp-status role="status"></p>
-    <button class="camp-button" type="button" data-camp-retry hidden>Réessayer</button>
-    <p class="camp-note">Représentation hors échelle</p>`;
+    <header class="camp-header">
+      <a class="camp-button" href="#/exploration">← Globe</a>
+      <div>
+        <h1>Camp dans le Namib</h1>
+        <p>Touchez un élément du camp pour préparer le raid.</p>
+      </div>
+    </header>
+    <div class="camp-message">
+      <p data-camp-status role="status"></p>
+      <button class="camp-button" type="button" data-camp-retry hidden>Réessayer</button>
+      <p class="camp-note">Représentation hors échelle</p>
+    </div>`;
   parent.append(section);
 
   const viewport = section.querySelector('[data-camp-viewport]');
   const status = section.querySelector('[data-camp-status]');
   const retry = section.querySelector('[data-camp-retry]');
+  const checklist = createChecklist(section, { onFocus: (zone) => view?.focus(zone) });
   let controller;
+  let view;
 
   async function show() {
     controller?.abort();
     const attempt = new AbortController();
     controller = attempt;
+    view = null;
     section.hidden = false;
+    checklist.refresh();
     retry.hidden = true;
     status.textContent = 'Chargement du camp…';
 
     function fail() {
       if (attempt.signal.aborted) return;
       attempt.abort();
+      view = null;
+      checklist.place(null);
       status.textContent = 'La vue 3D du camp est indisponible.';
       retry.hidden = false;
     }
@@ -40,7 +50,16 @@ export function createCamp(parent) {
     try {
       const { mountCamp } = await import('../../scene/camp.js');
       if (attempt.signal.aborted) return;
-      await mountCamp({ viewport, signal: attempt.signal, onContextLost: fail });
+      await mountCamp({
+        viewport,
+        signal: attempt.signal,
+        onContextLost: fail,
+        onAnchors: checklist.place,
+        onReady: (ready) => {
+          view = ready;
+          view.focus(checklist.current());
+        },
+      });
       if (!attempt.signal.aborted) status.textContent = '';
     } catch {
       fail();
