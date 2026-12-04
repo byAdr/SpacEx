@@ -6,14 +6,14 @@ export function mountIntro(root) {
   const forceIntro = new URLSearchParams(window.location.search).get('intro') === '1';
   const isReload = window.performance.getEntriesByType('navigation')[0]?.type === 'reload';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let introAlreadySeen = false;
+  let skipIntro = false;
   let started = false;
   let launchedByClick = false;
 
   if (forceIntro) root.dataset.forceMotion = 'true';
   try {
     const seen = window.localStorage.getItem(seenKey) ?? window.localStorage.getItem('mission-namib-intro-seen');
-    introAlreadySeen = !forceIntro && !isReload && seen === 'true';
+    skipIntro = Boolean(window.location.hash) && !forceIntro && !isReload && seen === 'true';
     window.localStorage.setItem(seenKey, 'true');
   } catch {
     // Storage can be unavailable in private or restricted browsing contexts.
@@ -47,5 +47,5 @@ export function mountIntro(root) {
       .find(({ animationName }) => animationName === 'launch-control-reveal');
     reveal?.finish();
   }, { once: true });
-  if (introAlreadySeen) launchMission(false);
+  if (skipIntro) launchMission(false);
 }

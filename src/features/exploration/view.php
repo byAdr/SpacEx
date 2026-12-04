@@ -9,7 +9,7 @@
         <button class="retry" type="button" data-retry aria-label="Réessayer" hidden></button>
     </div>
     <nav class="space-destinations" aria-label="Destinations">
-        <a class="space-target" href="#/camp" aria-label="Terre — Camp du Namib"><span>Terre</span></a>
+        <a class="space-target" href="#/espace" aria-label="Terre — Camp du Namib"><span>Terre</span></a>
         <a class="space-target" href="#/iss" aria-label="ISS — Station spatiale internationale" hidden><span>ISS</span></a>
         <a class="space-target" href="#/lune" aria-label="Lune — Base lunaire"><span>Lune</span></a>
     </nav>

@@ -1,7 +1,8 @@
 import { showLitha } from '../litha-loader/index.js';
 
+const earthOrbitRoute = '#/espace';
 const destinations = new Map([
-  ['#/camp', { model: 'earth', heading: 'Terre' }],
+  [earthOrbitRoute, { model: 'earth', heading: 'Terre' }],
   ['#/iss', { model: 'station', heading: 'ISS' }],
   ['#/lune', { model: 'moon', heading: 'Lune' }],
 ]);
@@ -46,7 +47,15 @@ export function mount(root) {
   }
 
   function showRoute(event) {
-    const details = destinations.get(window.location.hash);
+    const hash = window.location.hash;
+    if (event && !hash) {
+      controller?.abort();
+      window.location.reload();
+      return;
+    }
+    const defaultToEarth = !hash || hash === '#/camp';
+    if (defaultToEarth) window.history.replaceState(window.history.state, '', earthOrbitRoute);
+    const details = destinations.get(defaultToEarth ? earthOrbitRoute : hash);
     relic.close();
     pointNav.hidden = true;
     destinationNav.hidden = true;
@@ -70,7 +79,7 @@ export function mount(root) {
     }
 
     destination.textContent = `En route vers ${details.heading}.`;
-    orbit.navigate(details.model, orbitDestinations.get(details.model), reducedMotion.matches || !event, revealOrbit);
+    orbit.navigate(details.model, orbitDestinations.get(details.model), reducedMotion.matches || !event || defaultToEarth, revealOrbit);
   }
 
   function placeControl(control, x, y) {

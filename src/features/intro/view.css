@@ -44,7 +44,6 @@
   left: 50%;
   width: min(85vw, 34rem);
   aspect-ratio: 1;
-  opacity: .18;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -57,13 +56,14 @@
   inset: 8%;
   border: 1px solid #a7c7f080;
   box-shadow: 0 0 1.5rem #a7c7f020;
+  opacity: .18;
   transform: rotateX(68deg) rotate(-20deg);
   animation: orbit-drift 12s linear infinite;
 }
 .briefing-orbit__planet {
   inset: 23%;
-  background: radial-gradient(circle at 34% 30%, #a7f8d5, #5275a2 42%, #172443 75%);
-  box-shadow: inset -1.5rem -1rem 2rem #080c1dbb, 0 0 3rem #75b8ff32;
+  background: radial-gradient(circle at 34% 30%, #233e48, #172842 42%, #0b1429 75%);
+  box-shadow: inset -1.5rem -1rem 2rem #080c1dbb, 0 0 3rem #75b8ff12;
   animation: planet-pulse 4.8s ease-in-out infinite;
 }
 
@@ -242,9 +242,9 @@
 }
 @keyframes planet-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.045; } }
 @keyframes planet-launch {
-  0% { transform: scale(1); opacity: .18; filter: blur(0); }
-  55% { transform: scale(1.14); opacity: .8; filter: blur(0); }
-  82% { transform: scale(.72); opacity: .45; filter: blur(2px); }
+  0% { transform: scale(1); }
+  55% { transform: scale(1.14); filter: brightness(1.6); }
+  82% { transform: scale(.72); opacity: 1; filter: blur(2px); }
   100% { transform: scale(.04); opacity: 0; filter: blur(10px); }
 }
 
