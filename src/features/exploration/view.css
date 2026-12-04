@@ -275,8 +275,15 @@ button { font: inherit; }
   transform: translateY(-100%);
 }
 
+.relic-transmission[open][data-ready] {
+  --transmission-time: 5s;
+  --shutdown-time: 640ms;
+  animation: relic-power-off var(--shutdown-time) var(--transmission-time) linear forwards;
+}
+
 .relic-transmission[open][data-ready] .relic-signal {
-  animation: relic-connect 820ms linear both;
+  animation: relic-connect 820ms linear both,
+    relic-collapse var(--shutdown-time) var(--transmission-time) linear forwards;
 }
 
 .relic-transmission[open][data-ready] .relic-signal::after {
@@ -297,20 +304,22 @@ button { font: inherit; }
   to { transform: translateY(100%); }
 }
 
-.relic-transmission form { position: absolute; top: 0; right: 0; z-index: 2; }
-
-.relic-transmission button {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  color: inherit;
-  background: #102139ab;
-  font-size: 1.65rem;
-  cursor: pointer;
+@keyframes relic-power-off {
+  0%, 14% { opacity: 1; }
+  22%, 41% { opacity: 0.3; }
+  29%, 49% { opacity: 0.84; }
+  100% { opacity: 0; }
 }
+
+@keyframes relic-collapse {
+  0%, 14% { transform: none; }
+  22% { transform: translateX(-4px) skewX(5deg) scaleY(0.96); }
+  39% { transform: translateX(4px) skewX(-5deg); }
+  56% { transform: scaleY(0.85); }
+  82%, 100% { transform: scaleY(0.025); }
+}
+
+@keyframes relic-fade { to { opacity: 0; } }
 
 @media (max-width: 700px) {
   .relic-transmission { --transmission-width: min(78vw, 30dvh); }
@@ -377,4 +386,8 @@ button { font: inherit; }
   [data-rendered] .mission-point::after { animation: none; }
   .relic-transmission[open][data-ready] .relic-signal,
   .relic-transmission[open][data-ready] .relic-signal::after { animation: none; }
+  .relic-transmission[open][data-ready] {
+    animation-name: relic-fade;
+    animation-duration: 160ms;
+  }
 }

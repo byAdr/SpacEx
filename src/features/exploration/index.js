@@ -1,4 +1,5 @@
 import { showLitha } from '../litha-loader/index.js';
+import { reportActivity } from '../../mission/activity.js';
 
 const earthOrbitRoute = '#/espace';
 const destinations = new Map([
@@ -44,6 +45,7 @@ export function mount(root) {
     for (const point of points.values()) point.hidden = point.dataset.body !== model;
     pointNav.hidden = false;
     pointNav.querySelector('.mission-point:not([hidden])')?.focus({ preventScroll: true });
+    reportActivity(root, 'orbit-arrived', { body: model });
   }
 
   function showRoute(event) {
@@ -65,6 +67,7 @@ export function mount(root) {
       showDestinations(initialBodies);
       destination.textContent = 'Destinations disponibles : Terre et Lune.';
       if (event) targets.get(initialBodies[0]).focus({ preventScroll: true });
+      reportActivity(root, 'exploration-ready');
       return;
     }
 
@@ -79,7 +82,9 @@ export function mount(root) {
     }
 
     destination.textContent = `En route vers ${details.heading}.`;
-    orbit.navigate(details.model, orbitDestinations.get(details.model), reducedMotion.matches || !event || defaultToEarth, revealOrbit);
+    const immediate = reducedMotion.matches || !event || defaultToEarth;
+    if (!immediate) reportActivity(root, 'orbit-travel');
+    orbit.navigate(details.model, orbitDestinations.get(details.model), immediate, revealOrbit);
   }
 
   function placeControl(control, x, y) {
@@ -106,13 +111,14 @@ export function mount(root) {
     if (root.dataset.flight !== phase) root.dataset.flight = phase;
   }
 
-  async function load() {
+  async function load(event) {
     controller?.abort();
     const attempt = new AbortController();
     controller = attempt;
     panel.hidden = false;
     retry.hidden = true;
     status.textContent = 'Chargement de la vue spatiale…';
+    if (event) reportActivity(root, 'render-retry');
 
     function showError() {
       if (attempt.signal.aborted) return;
@@ -125,6 +131,7 @@ export function mount(root) {
       retry.hidden = false;
       status.textContent = 'La vue 3D est indisponible. Réessayez pour recharger la scène.';
       showRoute();
+      reportActivity(root, 'render-unavailable');
     }
 
     try {
@@ -149,12 +156,20 @@ export function mount(root) {
       window.location.assign(link.href);
     });
   }
-  relicPhoto.addEventListener('load', () => { relic.dataset.ready = ''; });
+  function showRelicSignal() { relic.dataset.ready = ''; }
+
+  relicPhoto.addEventListener('load', showRelicSignal);
+  relicPhoto.addEventListener('error', showRelicSignal);
+  relic.addEventListener('animationend', ({ target, animationName }) => {
+    if (target !== relic || (animationName !== 'relic-power-off' && animationName !== 'relic-fade')) return;
+    relic.close();
+    if (relicPhoto.naturalWidth) reportActivity(root, 'transmission-received');
+  });
   chartres.addEventListener('click', () => {
     const { x, y, width, height } = chartres.getBoundingClientRect();
     placeControl(relic, x + width / 2, y + height / 2);
     relic.removeAttribute('data-behind');
-    if (relicPhoto.complete && relicPhoto.naturalWidth) relic.dataset.ready = '';
+    if (relicPhoto.complete) showRelicSignal();
     relic.showModal();
   });
   window.addEventListener('hashchange', showRoute);

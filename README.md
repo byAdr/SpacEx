@@ -32,6 +32,7 @@ Les destinations et les points de mission sont accessibles au clavier et aux lec
 | `src/features/exploration/index.js` | Charger le moteur à la demande, synchroniser les liens et ouvrir les missions et la transmission. |
 | `public/namib/`, `public/iss/`, `public/lune/` | Pages blanches accessibles depuis les points de mission. |
 | `src/features/exploration/view.css` | Dessiner le fond spatial et le voile d’hyperespace. |
+| `src/features/mascot/`, `src/mission/activity.js` | Afficher le compagnon et relier ses réactions aux événements du parcours. |
 | `src/scene/orbit.js` | Charger les modèles et animer le vaisseau, les étoiles en profondeur et l’approche. |
 | `src/scene/orbit.test.js` | Vérifier les modèles, l’ordre des destinations et les phases du vol. |
 | `Assets/earth.glb`, `Assets/moon.fbx`, `Assets/spaceship.obj` | Modèles low poly copiés par Vite grâce aux imports `?url`. |
@@ -54,6 +55,14 @@ Sur la Terre stylisée, le repère du Namib indique le camp de Sesriem et celui 
 Le vaisseau `Lo_poly_Spaceship_01` est une création de Liz Reddington sous licence CC BY 3.0. Le moteur adapte son échelle, son orientation et ses couleurs. [Liz Reddington sur Poly Pizza](https://poly.pizza/u/Liz%20Reddington), [licence CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
 Le lien vers le dépôt utilise le pictogramme GitHub. [Octicons de GitHub](https://github.com/primer/octicons/blob/main/icons/mark-github-24.svg)
+
+## Compagnon de mission
+
+Le compagnon réagit à l’arrivée en orbite, à l’indisponibilité de la 3D et à la réception de la transmission de Chartres. Ses raccourcis réutilisent les commandes de mission et de relance. La réduction, le silence et la fréquence sont mémorisés dans le navigateur. [Défi CESI Arras](https://www.nuitdelinfo.com/defis/01a21535-bf5f-7f01-a633-6e0c4f96e38a)
+
+Pour ajouter une réaction, émettez un événement métier depuis la vue qui connaît le résultat avec `reportActivity(root, type, contexte)`, puis ajoutez une entrée dans `src/features/mascot/messages.js`. Le catalogue associe à chaque situation un texte, une pose, la fréquence minimale et, si nécessaire, un identifiant d’action. Les actions de l’exploration sont raccordées dans `src/main.js`.
+
+Le menu « Réglages du compagnon », accessible depuis la roue dentée, regroupe la fréquence et le silence. Le mode Discrète réserve les ouvertures automatiques aux blocages. Le mode Équilibrée annonce aussi les arrivées et les réussites une fois par visite. Le mode Bavarde ajoute les transitions et autorise les rappels. Le robot reste consultable à la demande en mode Silence. Les poses originales de l’équipe Mission SpacEx sont dans `RobotsPoses/` et leurs versions WebP dans `public/media/mascot/`.
 
 ## Vérifier un changement
 

@@ -99,7 +99,7 @@
   text-align: center;
   text-shadow: 0 0 14px #f6bd4850;
   transform-origin: 50% 100%;
-  animation: opening-crawl 28s linear infinite;
+  animation: opening-crawl 28s linear -750ms infinite;
 }
 .briefing-crawl__text h1 {
   margin: 0 0 1.5rem;
@@ -225,7 +225,7 @@
 .mission-briefing.is-launching .launch-button { transform: scale(.94); filter: brightness(1.2); }
 
 @keyframes opening-crawl {
-  from { transform: translate3d(0, calc(100cqh + 1rem), 0) rotateX(24deg); }
+  from { transform: translate3d(0, calc(100cqh - 2rem), 0) rotateX(24deg); }
   to { transform: translate3d(0, calc(-100% - 50cqh - 1.5rem), -260px) rotateX(24deg); }
 }
 @keyframes crawl-star-drift { to { transform: translateY(12%); } }
