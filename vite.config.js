@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+﻿import { defineConfig } from 'vite';
 
 export default defineConfig({
   publicDir: false,
@@ -7,6 +7,7 @@ export default defineConfig({
     outDir: 'public/assets',
     emptyOutDir: true,
     manifest: true,
-    rolldownOptions: { input: 'src/main.js' },
+    rolldownOptions: { input: { main: 'src/main.js', issCasino: 'src/iss-casino/main.js' } },
   },
 });
+
