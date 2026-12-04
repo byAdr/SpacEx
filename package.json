@@ -10,7 +10,8 @@
     "build": "vite build",
     "build:watch": "vite build --watch",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:vercel": "vite build && node scripts/vercel-static.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

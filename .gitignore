@@ -3,3 +3,4 @@
 /.npm-cache/
 /.local/
 /.vercel/
+/dist/

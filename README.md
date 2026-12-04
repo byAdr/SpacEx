@@ -16,7 +16,7 @@ Ouvrez http://127.0.0.1:8004/. Sous PowerShell, utilisez `npm.cmd` si nécessair
 
 ### Déploiement Vercel
 
-`vercel.json` configure le projet : `npm ci`, `npm run build`, puis `public/` est servi en statique (`/assets`, `/media`, `/iss/`). Les autres routes (`/`, `/espace`, `/desert`, `/lune`…) passent par `api/index.php`, exécuté par le runtime communautaire `vercel-php` (PHP 8.3). `/namib` redirige vers `/desert`. Tout nouvel endpoint PHP public (ex. `api/cards.php` pour le défi CGI) doit vivre dans `api/` à la racine ; les variables secrètes se définissent dans les réglages du projet Vercel.
+`vercel.json` configure le projet : `npm ci`, puis `npm run build:vercel` copie les fichiers statiques de `public/` dans `dist/` sans aucun `.php` (Vercel les ferait télécharger au lieu de les exécuter). `dist/` est servi en statique (`/assets`, `/media`, `/iss/`). Les autres routes (`/`, `/espace`, `/desert`, `/lune`…) passent par `api/index.php`, exécuté par le runtime communautaire `vercel-php` (PHP 8.3). `/namib` redirige vers `/desert`. Tout nouvel endpoint PHP public (ex. `api/cards.php` pour le défi CGI) doit vivre dans `api/` à la racine ; les variables secrètes se définissent dans les réglages du projet Vercel.
 
 ### Adresses
 

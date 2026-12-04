@@ -2,7 +2,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 
 export default defineConfig([
-  globalIgnores(['public/assets/**', '.local/**', '.npm-cache/**']),
+  globalIgnores(['public/assets/**', 'dist/**', '.local/**', '.npm-cache/**']),
   {
     files: ['**/*.js'],
     rules: { 'no-undef': 'error', 'no-unused-vars': 'error' },
