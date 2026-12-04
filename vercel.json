@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "functions": {
+    "api/*.php": {
+      "runtime": "vercel-php@0.7.4",
+      "excludeFiles": "{.git/**,node_modules/**,Assets/**,EasterEgg/**,RobotsPoses/**,packages/**,docs/**,tests/**,public/media/**,public/assets/assets/**}"
+    }
+  },
+  "redirects": [
+    { "source": "/namib", "destination": "/desert" },
+    { "source": "/namib/", "destination": "/desert" }
+  ],
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index.php" }
+  ]
+}

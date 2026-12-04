@@ -2,3 +2,4 @@
 /public/assets/
 /.npm-cache/
 /.local/
+/.vercel/
