@@ -14,7 +14,7 @@ npm run build
 php -S 127.0.0.1:8000 -t public
 ```
 
-Ouvrez http://127.0.0.1:8000/. Ajoutez `?seed=1234` pour rejouer exactement la même partie. Le PHP ne fait que servir la page et lire le manifeste Vite, et n’importe quel serveur statique convient pour le niveau lui-même.
+Ouvrez http://127.0.0.1:8000/ pour le camp, ou http://127.0.0.1:8000/#/lune pour la base lunaire (voir plus bas). Ajoutez `?seed=1234` pour rejouer exactement la même partie. Le PHP ne fait que servir la page et lire le manifeste Vite, et n’importe quel serveur statique convient pour le niveau lui-même.
 
 Les vérifications se lancent avec `npm run lint`, `npm test` (Vitest) et `npm run build`.
 
@@ -64,3 +64,37 @@ camp.hide(); // le masque, arrête le rendu et libère WebGL
 ## Crédits et licences
 
 Les modèles Kenney et Quaternius sont en CC0. L’antenne et l’Erlenmeyer de Poly by Google sont en CC BY 3.0 : leur crédit doit rester visible dans la page (bloc « Crédits 3D » du niveau) et dans `Assets/CREDITS.md`. La source et la licence de `robot-color.glb`, `medkit.glb` et `telephone-leger.glb` sont encore à compléter dans `CREDITS.md` avant une publication.
+
+## Niveau « Base lunaire »
+
+Deuxième niveau autonome, sur le même modèle que le camp : au pôle sud de la Lune, le joueur fait 6 activités directement sur les objets de la scène, puis un bilan relie le test radio du Namib, le protocole choisi à l’ISS et la vérification lunaire, avant le décollage du module de remontée.
+
+| Activité | Geste dans la scène |
+| --- | --- |
+| Gonfler la combinaison | Maintenir la valve du module de poitrine, relâcher dans la zone verte (28,5 à 31 kPa), puis trouver le joint qui fuit (une partie sur deux). |
+| Orienter le panneau solaire | Glisser pour faire pivoter le panneau vertical face au Soleil rasant, puis le verrouiller au-dessus de 95 %. |
+| Colmater la fuite de l’habitat | Promener le détecteur « froid / tiède / chaud / brûlant » sur la coque, puis toucher la fuite. |
+| Pointer l’antenne vers la Terre | Glisser pour viser la Terre, verrouiller, envoyer un message et attendre l’écho de 2,6 s sans renvoyer. |
+| Trier les échantillons | Glisser chaque roche dans le bac sombre (basalte des mers) ou clair (anorthosite des hautes terres). |
+| Vérification du protocole ISS | Dépend du protocole : deux canaux à tester (`double-canal`), envoi pendant le passage du satellite relais (`relais-orbital`) ou balise qui émet seule radio coupée (`balise-auto`). |
+
+### Intégration
+
+```js
+import { createMoon } from './features/moon/moonPreview.js';
+
+const moon = createMoon(document.querySelector('#mon-conteneur'), {
+  onBack: () => { /* retour */ },
+  onFinish: (state) => { /* le module a décollé : fin de la mission */ },
+  protocol: 'relais-orbital', // facultatif, voir ci-dessous
+});
+moon.show();
+moon.hide();
+```
+
+- **Protocole venu de l’ISS** : l’option `protocol`, sinon le champ `lunarProtocol` de l’état partagé `mission-namib:state` (une chaîne comme `'balise-auto'` ou un objet `{ id, at }`), sinon `?protocole=…` dans l’adresse, sinon `double-canal`, affiché comme « protocole par défaut, étape ISS non jouée ». Le niveau ISS n’a donc qu’à écrire `lunarProtocol` dans cet état.
+- **Test du Namib** : lu dans `radioTest` et le journal (`radio-test`) du même état partagé. Le niveau Lune ne modifie jamais cet état : sa progression vit dans `mission-namib:lune`.
+- **Fichiers** : `src/features/moon/` (interface, mini-jeux, tirage aléatoire), `src/scene/moon.js` et `src/scene/moonModels.js` (scène Three.js), `src/mission/lunar.js` (règles du protocole et du bilan), `src/mission/moonStore.js`, `src/data/moon.json`. Le CSS du camp est réutilisé (`.camp.moon`). Tests : `tests/lunar.test.js`.
+- **Modèles 3D** : la Terre (`earth.glb`), l’astronaute (`astronaute-leger.glb`, version allégée), l’antenne, le panneau solaire et la fusée viennent de `Assets/` (crédits dans `Assets/CREDITS.md` et dans le bloc « Crédits et sources » du niveau). Habitat, rover, bacs, roches et sol sont générés dans le moteur (`src/scene/moonModels.js`) ; ils servent aussi de repli si un GLB ne charge pas. Le robot QrX16 est repris du camp. Environ 520 Ko de modèles en plus du robot.
+- **Recommencer** : le bouton « ↺ Recommencer » de l’en-tête (deux appuis) ou l’écran de fin efface la progression lunaire et garde la même graine ; l’état partagé du camp et de l’ISS n’est pas touché.
+- **Mêmes contrats que le camp** : bulles focusables et panneau « ⌨ », jeu possible sans WebGL, `prefers-reduced-motion`, `?seed=` pour rejouer une partie, « Représentation hors échelle » affichée.

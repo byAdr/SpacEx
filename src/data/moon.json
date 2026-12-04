@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "site": "Base près du pôle sud lunaire",
+  "suit": { "min": 28.5, "max": 31, "reference": 29.6, "unit": "kPa" },
+  "echoSeconds": 2.6,
+  "activities": [
+    { "id": "suit", "label": "Gonfler la combinaison", "zone": "suit" },
+    { "id": "solar", "label": "Orienter le panneau solaire", "zone": "solar" },
+    { "id": "leak", "label": "Colmater la fuite de l’habitat", "zone": "habitat" },
+    { "id": "antenna", "label": "Pointer l’antenne vers la Terre", "zone": "antenna" },
+    { "id": "samples", "label": "Trier les échantillons", "zone": "samples" },
+    { "id": "protocol", "label": "Vérification du protocole ISS", "zone": "antenna" },
+    { "id": "launch", "label": "Bilan et décollage", "zone": "lander" }
+  ],
+  "protocols": {
+    "double-canal": {
+      "label": "Double canal radio",
+      "check": "Tester le canal principal et le canal de secours",
+      "why": "Au Namib, la radio n’a répondu qu’une fois rechargée : un seul canal ne suffit pas pour se fier au contact."
+    },
+    "relais-orbital": {
+      "label": "Relais orbital",
+      "check": "Envoyer un message pendant le passage du satellite relais",
+      "why": "Au pôle sud lunaire, la Terre reste très basse sur l’horizon : un relais en orbite évite les reliefs qui la cachent."
+    },
+    "balise-auto": {
+      "label": "Balise automatique",
+      "check": "Vérifier que la balise émet seule quand la radio est coupée",
+      "why": "Au Namib, un signal absent ne prouvait rien : la balise donne un signe de vie même sans opérateur."
+    }
+  },
+  "defaultProtocol": "double-canal"
+}
