@@ -35,7 +35,8 @@ Les destinations et les points de mission sont accessibles au clavier et aux lec
 | `src/features/cockpit/`, `src/scene/cockpit.js`, `src/scene/cabin.js` | Confirmation de mission dans la cabine d’`evandev`, transition depuis le vaisseau et vue légère de secours. |
 | `src/features/camp/`, `src/scene/camp.js`, `src/scene/campLife.js` | Niveau du désert du Namib repris de `BilalDev`, mini-jeux et diorama 3D. |
 | `src/data/camp.json`, `src/mission/store.js`, `src/mission/departure.js` | Données, sauvegarde et règles de départ du camp. |
-| `public/namib/`, `public/iss/`, `public/lune/` | Redirection vers le camp et pages blanches de l’ISS et de la Lune. |
+| `public/namib/`, `public/lune/`, `public/iss/` | Redirections vers les niveaux Namib et Lune ; page réservée à l’ISS. |
+| `src/features/moon/`, `src/scene/moon*.js`, `src/mission/lunar.js`, `src/mission/moonStore.js`, `src/data/moon.json` | Niveau lunaire de `BilalDevLune`, ses mini-jeux, son bilan et sa sauvegarde. |
 | `src/features/exploration/view.css` | Dessiner le fond spatial et le voile d’hyperespace. |
 | `src/features/mascot/`, `src/mission/activity.js` | Afficher le compagnon et relier ses réactions aux événements du parcours. |
 | `src/scene/orbit.js` | Charger les modèles et animer le vaisseau, les étoiles en profondeur et l’approche. |
@@ -49,7 +50,7 @@ Les destinations et les points de mission sont accessibles au clavier et aux lec
 - Quand une destination visible est choisie, la caméra s’aligne depuis la vue courante. Les traînées suivent cet axe jusqu’au freinage, puis la caméra reprend le cadrage d’orbite.
 - `prefers-reduced-motion` rend les arrivées immédiates et garde le vaisseau, les étoiles et les astres immobiles. Le moteur met son rendu en pause quand l’onglet est masqué.
 - La vue propose « Réessayer » si WebGL ou un modèle échoue. L’annulation arrête les téléchargements et libère le moteur, le contexte et les modèles.
-- Les liens directs `#/espace`, `#/iss` et `#/lune` ouvrent les vues orbitales. `#/camp` ouvre le camp du Namib. En cas d’échec de la 3D, les commandes HTML restent utilisables.
+- Les liens directs `#/espace`, `#/iss` et `#/lune` ouvrent les vues orbitales. `#/camp` ouvre le camp du Namib ; `#/base-lunaire` ouvre le niveau lunaire. En cas d’échec de la 3D, les commandes HTML restent utilisables.
 - Le clic sur un point de mission ou son raccourci de mascotte ouvre la confirmation du cockpit. « Retour en orbite » ou Échap rend le focus à la commande d’origine. La scène intérieure reprend la transition du commit `64a7aef` d’`evandev` et partage le moteur avec l’orbite en libérant son rendu avant de prendre le relais. En mouvement réduit, le passage à la cabine est immédiat.
 - Le chargeur bloque les commandes pendant le café puis libère la vue après le fondu. En mode mouvement réduit, le fondu reste court et la fumée est masquée.
 - Conserver les modèles fournis dans `Assets/`. Régler la taille, l’orientation et l’éclairage dans le moteur. Ajouter les effets décoratifs dans le CSS.
@@ -67,6 +68,16 @@ Le lien vers le dépôt utilise le pictogramme GitHub. [Octicons de GitHub](http
 Depuis l’orbite terrestre, choisissez « Désert du Namib », puis « Lancer le niveau » dans le cockpit. Le café accompagne le chargement effectif du camp et se dissipe quand la scène est prête ou que les commandes de secours sont disponibles. La météo se charge en parallèle. Huit activités préparent le raid de quatre jours. Le bouton « Retour en orbite » libère la scène et conserve la préparation. Au départ du rover, le Namib est marqué « Terminé ». Le café accompagne le retour du vaisseau devant la Terre, puis le saut vers la Lune se déclenche automatiquement.
 
 Pour rejouer les mêmes valeurs, utilisez `/?seed=1234#/camp`. Les commandes de préparation restent disponibles si WebGL ou la météo échoue. Le diorama repose sur les modèles crédités dans `Assets/CREDITS.md` et sur des formes simples pour le rover, le téléphone et la trousse de secours.
+
+## Niveau de la base lunaire
+
+Depuis l’orbite lunaire (`#/lune`), choisissez « Base lunaire », puis « Lancer le niveau » dans le cockpit. Le zoom du vaisseau, la cabine et le chargement Litha réutilisent le parcours du Désert. La route `#/base-lunaire` monte le module `createMoon` à la demande ; le café suit le chargement des modèles et se termine quand la scène est prête ou que le mode de secours est disponible. L’ancienne adresse `/lune/` redirige vers ce niveau en conservant les paramètres de démo.
+
+« Retour en orbite » libère le moteur lunaire et revient devant la Lune. Passer au Namib ou revenir dans l’espace arrête également le rendu, les mini-jeux et le compte à rebours. Les activités terminées restent sauvegardées ; une activité interrompue recommence au retour. Les styles de la Lune sont limités à `.moon` pour préserver le camp et la mascotte. Le décollage conserve le bilan et l’écran de fin du module de Bilal.
+
+Le niveau lit le test radio du Namib et le protocole ISS dans `mission-namib:state`, sans les modifier. Sa progression utilise `mission-namib:lune`. L’ISS reste une page réservée : sans protocole enregistré, le niveau indique explicitement le protocole de démonstration par défaut. Pour tester une partie reproductible : `/?seed=1234&protocole=relais-orbital#/base-lunaire`.
+
+Le [guide original de BilalDevLune](docs/moon-integration.md) décrit les activités, les fichiers et le contrat du protocole. Dans ce site, garder les routes orbitales et les vues de niveau distinctes. Appeler `moon.show({ onProgress })` sous le chargement commun et `moon.hide()` à chaque sortie ; un seul moteur WebGL doit rester actif. Conserver les crédits lunaires dans `Assets/CREDITS.md` et dans le niveau.
 
 ## Compagnon de mission
 
@@ -90,4 +101,4 @@ php -l app/layout.php
 php -l src/features/exploration/view.php
 ```
 
-Dans le navigateur, vérifiez le choix initial entre la Terre et la Lune, les trois vues orbitales, les deux repères terrestres et le chargement de l’image de Chartres. Faites la recette à la souris, au clavier ou au toucher. Vérifiez le mouvement réduit et le parcours de secours sans WebGL.
+Dans le navigateur, vérifiez le choix initial entre la Terre et la Lune, les trois vues orbitales, les deux repères terrestres et le chargement de l’image de Chartres. Vérifiez aussi « Base lunaire » → cockpit → chargement → niveau, les activités, le retour en orbite et le passage au Désert. Faites la recette à la souris, au clavier ou au toucher. Vérifiez le mouvement réduit et le parcours de secours sans WebGL.

@@ -189,8 +189,8 @@ export function mount(root, { isNamibComplete = () => false } = {}) {
         return;
       }
 
-      // The #/camp route keeps the loader open until the camp is ready.
-      if (link.hash !== '#/camp') await showLitha(root);
+      // Local levels keep the shared loader open until their scene is ready.
+      if (!['#/camp', '#/base-lunaire'].includes(link.hash)) await showLitha(root);
       if (window.location.href === route) window.location.assign(link.href);
     });
   }

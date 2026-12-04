@@ -26,7 +26,9 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
   const mission = createCampMission();
   const space = mount(exploration, { isNamibComplete: mission.store.hasDeparted });
   let camp;
+  let moon;
   let routeTransition;
+  let routeVersion = 0;
   let moonTimer;
 
   function finishView() {
@@ -55,6 +57,7 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
 
   function showSpace(event) {
     camp?.hide();
+    moon?.hide();
     if (companion.parentElement !== exploration) exploration.append(companion);
     return space.show(event);
   }
@@ -73,10 +76,12 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
 
   function showRoute(event, onProgress) {
     cancelTransition();
+    const version = ++routeVersion;
     const hash = window.location.hash;
     if (hash === '#/camp') {
       function enterCamp(update) {
         space.hide();
+        moon?.hide();
         camp ??= createCamp(homepage, {
           mission,
           companion,
@@ -90,6 +95,23 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
       return loadRoute(enterCamp);
     }
 
+    if (hash === '#/base-lunaire') {
+      async function enterMoon(update) {
+        space.hide();
+        camp?.hide();
+        if (companion.parentElement !== exploration) exploration.append(companion);
+        const { createMoon } = await import('./features/moon/moonPreview.js');
+        if (version !== routeVersion || window.location.hash !== '#/base-lunaire') return;
+        moon ??= createMoon(homepage, {
+          onBack: () => { window.location.hash = '#/lune'; },
+          backLabel: '← Retour en orbite',
+        });
+        return moon.show({ onProgress: update });
+      }
+      if (!event) return enterMoon(onProgress);
+      return loadRoute(enterMoon);
+    }
+
     if (event && !hash) {
       space.hide();
       window.location.reload();
@@ -101,7 +123,10 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
   window.addEventListener('hashchange', showRoute);
   window.addEventListener('pagehide', (event) => {
     cancelTransition();
-    if (!event.persisted) camp?.hide();
+    if (!event.persisted) {
+      camp?.hide();
+      moon?.hide();
+    }
   });
   if (detail.launchedByClick) await showLitha(homepage, (onProgress) => showRoute(undefined, onProgress));
   else await showRoute();

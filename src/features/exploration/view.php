@@ -25,7 +25,7 @@ $relics = [
             <button class="mission-point" type="button" data-body="earth" data-point="<?= $escape($id) ?>" data-relic-point><span><?= $escape($place) ?></span></button>
         <?php endforeach; ?>
         <a class="mission-point" href="<?= $escape($base . '/iss/') ?>" data-body="station" data-point="analysis"><span>Poste d’analyse</span></a>
-        <a class="mission-point" href="<?= $escape($base . '/lune/') ?>" data-body="moon" data-point="lunar-base"><span>Base lunaire</span></a>
+        <a class="mission-point" href="#/base-lunaire" data-body="moon" data-point="lunar-base"><span>Base lunaire</span></a>
     </nav>
     <footer class="flight-footer">
         <a class="github-link" href="https://github.com/byAdr/SpacEx" aria-label="Dépôt SpacEx sur GitHub">
