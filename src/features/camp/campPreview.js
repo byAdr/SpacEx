@@ -11,13 +11,17 @@ export function createCamp(parent) {
       <a class="camp-button" href="#/exploration">← Globe</a>
       <div>
         <h1>Camp dans le Namib</h1>
-        <p>Touchez un élément du camp pour préparer le raid.</p>
+        <p>Préparez le raid étape par étape.</p>
       </div>
     </header>
     <div class="camp-message">
       <p data-camp-status role="status"></p>
       <button class="camp-button" type="button" data-camp-retry hidden>Réessayer</button>
       <p class="camp-note">Représentation hors échelle</p>
+      <details class="camp-credits">
+        <summary>Crédits 3D</summary>
+        <p>Kenney Survival Kit, Styrofoam Dinner (Kenney) et Water Bottle (Quaternius) : CC0. Erlenmeyer : Poly by Google, CC BY 3.0.</p>
+      </details>
     </div>`;
   parent.append(section);
 
@@ -30,7 +34,25 @@ export function createCamp(parent) {
     memory.set(name, values);
     view?.[name](...values);
   };
-  const world = { dirt: send('dirt'), robot: send('robot'), aim: send('aim') };
+  // Bulles d'action posées dans la scène, regroupées par calque (un jeu = un calque).
+  const layers = new Map();
+  const showTargets = send('targets');
+  function targets(items, onLayout, layer = 'main') {
+    if (!items) layers.clear();
+    else layers.set(layer, { items, onLayout });
+    const all = [...layers.values()].flatMap((entry) => entry.items);
+    showTargets(all.length ? all : null, (positions) => layers.forEach((entry) => entry.onLayout?.(positions)));
+  }
+  const world = { dirt: send('dirt'), robot: send('robot'), aim: send('aim'), sponge: send('sponge'), items: send('items'), weather: send('weather'),
+    gesture: send('gesture'),
+    targets,
+    burst: (...values) => view?.burst(...values),
+    bump: (...values) => view?.bump(...values),
+    celebrate: (...values) => view?.celebrate(...values),
+    stock: send('stock'),
+    wipeBand: (...values) => view?.wipeBand(...values),
+    has3D: () => Boolean(view),
+  };
   let view;
   const checklist = createChecklist(section, { onFocus: (zone) => view?.focus(zone), world });
   let controller;

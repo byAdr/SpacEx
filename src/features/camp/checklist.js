@@ -1,7 +1,8 @@
 import data from '../../data/camp.json';
 import { departureBlockers, itemProblem } from '../../mission/departure.js';
 import { createStore } from '../../mission/store.js';
-import { charger, games, quantity, tuning } from './games.js';
+import { anchor, charger, games, keys, quantity, spot, tuning } from './games.js';
+import { advice, describe, fetchForecast, SESRIEM } from './weather.js';
 
 function browserStorage() {
   try {
@@ -18,6 +19,7 @@ function element(tag, text, className) {
   return node;
 }
 
+// L'ordre des zones est l'ordre conseillé de préparation.
 const zones = [
   { id: 'tent', label: 'Tente', title: 'Santé et camp', tasks: ['health', 'survival', 'perimeter'] },
   { id: 'solar', label: 'Panneau', title: 'Énergie', tasks: ['solar'] },
@@ -27,94 +29,115 @@ const zones = [
   { id: 'departure', label: 'Départ', title: 'Départ du raid' },
 ];
 
-const idleWorld = { dirt() {}, robot() {}, aim() {} };
+// Chaque tâche est une activité à part : une seule consigne et un seul mini-jeu à l'écran.
+const activities = zones.flatMap((zone) => (zone.tasks
+  ? zone.tasks.map((id) => {
+    const task = data.tasks.find((entry) => entry.id === id);
+    // Survie et tour du camp se jouent sur la vue d'ensemble : les points à inspecter sont partout.
+    return { key: id, zone, task, label: task.label, focus: id === 'survival' || id === 'perimeter' ? 'camp' : zone.id };
+  })
+  : [{ key: zone.id, zone, focus: zone.id === 'departure' ? 'camp' : zone.id, label: { pack: `Préparer le sac pour ${data.durationDays} jours`, radio: 'Tester la liaison radio', departure: 'Partir en raid' }[zone.id] }]));
+
+const idleWorld = { dirt() {}, robot() {}, aim() {}, sponge() {}, items() {}, weather() {}, gesture() {}, targets() {}, burst() {}, bump() {}, stock() {}, celebrate() {}, wipeBand() {}, has3D: () => false };
 const icons = { water: '💧', food: '🥫', radio: '📻', phone: '📱', medkit: '⛑️', science: '🔬' };
 
 export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
   const store = createStore(data, { storage: browserStorage() });
+
+  // Barre de mission : progression globale et prochaine action, toujours visibles.
+  const header = root.querySelector('.camp-header') ?? root;
+  const progress = element('div', '', 'camp-progress');
+  const progressLabel = element('p', '', 'camp-progress-label');
+  progressLabel.id = 'camp-progress-label';
+  const meter = element('progress');
+  meter.max = activities.length;
+  meter.setAttribute('aria-labelledby', progressLabel.id);
+  // Un seul gros bouton pour avancer : il lance toujours la prochaine activité.
+  const guide = element('button', '', 'camp-button camp-start');
+  guide.type = 'button';
+  progress.append(progressLabel, meter);
+  // Météo réelle du lieu, avec source et heure ; la mission reste jouable sans elle.
+  const weatherBox = element('div', '', 'camp-weather');
+  header.append(progress);
+  weatherBox.setAttribute('aria-label', 'Météo du camp');
+  root.append(weatherBox);
+  let forecast;
+  let weatherLoading = false;
+  async function loadWeather() {
+    weatherLoading = true;
+    renderWeather();
+    forecast = await fetchForecast();
+    weatherLoading = false;
+    world.weather(forecast);
+    renderWeather();
+    if (current) render();
+  }
+  function renderWeather() {
+    if (weatherLoading) {
+      weatherBox.replaceChildren(element('span', `Météo à ${SESRIEM.name} : chargement…`));
+      return;
+    }
+    if (!forecast) {
+      const retry = element('button', 'Réessayer', 'camp-link');
+      retry.type = 'button';
+      retry.addEventListener('click', loadWeather);
+      weatherBox.replaceChildren(element('span', `Météo à ${SESRIEM.name} indisponible. La préparation reste possible.`), retry);
+      return;
+    }
+    const { icon, label } = describe(forecast.code);
+    const at = forecast.time.slice(11, 16).replace(':', ' h ');
+    weatherBox.replaceChildren(
+      element('strong', `${icon} ${forecast.temperature} °C à ${SESRIEM.name}`),
+      element('span', `${label} · max ${forecast.max} °C · vent ${forecast.wind} km/h · humidité ${forecast.humidity} %`),
+      element('small', `Source : Open-Meteo, relevé de ${at} (heure de Namibie)`),
+    );
+  }
+
   const hotspots = element('nav', '', 'camp-hotspots');
   hotspots.setAttribute('aria-label', 'Éléments du camp');
-  const panel = element('aside', '', 'camp-panel');
+  const panel = element('section', '', 'camp-panel');
   panel.hidden = true;
+  panel.setAttribute('aria-labelledby', 'camp-panel-title');
+  const top = element('div', '', 'camp-panel-top');
+  const dots = element('nav', '', 'camp-dots');
+  dots.setAttribute('aria-label', 'Activités de préparation');
+  const close = element('button', '✕', 'camp-icon-button');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Fermer et revenir à la vue du camp');
+  top.append(dots, close);
+  const title = element('h2');
+  title.id = 'camp-panel-title';
+  title.tabIndex = -1;
   const announce = element('p', '', 'camp-announce');
   announce.setAttribute('role', 'status');
-  const body = element('div');
-  const title = element('h2');
-  title.tabIndex = -1;
-  const close = element('button', 'Fermer', 'camp-button');
-  close.type = 'button';
-  panel.append(close, title, announce, body);
-  const guide = element('button', '', 'camp-button camp-next');
-  guide.type = 'button';
+  const body = element('div', '', 'camp-panel-body');
+  panel.append(top, title, announce, body);
   root.append(hotspots, guide, panel);
 
   // Les mini-jeux sont conservés pour ne pas perdre la progression au réaffichage.
   const running = new Map();
-  let openZone = null;
+  let current = null;
+  let confirmReset = false;
+  let justPacked = null;
+  let justWon = false;
+  let advanceTimer;
 
   const markers = zones.map((zone) => {
     const node = element('button', '', 'camp-hotspot');
     node.type = 'button';
     node.dataset.zone = zone.id;
-    node.addEventListener('click', () => open(zone));
+    node.addEventListener('click', () => open(activities.find((entry) => entry.zone === zone && !activityOk(entry)) ?? activities.find((entry) => entry.zone === zone)));
     hotspots.append(node);
     return node;
   });
-
-  function open(zone) {
-    openZone = zone;
-    panel.hidden = false;
-    root.classList.add('is-zoomed');
-    announce.textContent = '';
-    render();
-    onFocus?.(zone.id);
-    title.focus();
-  }
-
-  function nextZone() {
-    const order = ['tent', 'solar', 'robot', 'pack', 'radio', 'departure'];
-    return zones.find((zone) => zone.id === order.find((id) => !zoneOk(zones.find((item) => item.id === id))));
-  }
-  guide.addEventListener('click', () => {
-    const zone = nextZone();
-    if (zone) open(zone);
-  });
-
-  function hide() {
-    const marker = markers.find((node) => node.dataset.zone === openZone?.id);
-    openZone = null;
-    panel.hidden = true;
-    root.classList.remove('is-zoomed');
-    onFocus?.(null);
-    marker?.focus();
-  }
-  close.addEventListener('click', hide);
-  root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && openZone) hide();
-  });
-
-  function button(key, label, action, message) {
-    const node = element('button', label, 'camp-button');
+  const dotButtons = activities.map((activity, index) => {
+    const node = element('button', '', 'camp-dot');
     node.type = 'button';
-    node.dataset.key = key;
-    node.addEventListener('click', () => {
-      action();
-      announce.textContent = message;
-      render();
-      const next = body.querySelector(`[data-key="${key}"]:not(:disabled)`);
-      (next ?? title).focus();
-    });
+    node.addEventListener('click', () => open(activity));
+    node.dataset.index = index;
+    dots.append(node);
     return node;
-  }
-
-  function row(heading, detail, ok, action) {
-    const node = element('li', '', ok ? 'camp-row is-ok' : 'camp-row');
-    const text = element('div');
-    text.append(element('strong', `${ok ? '✔' : '⚠'} ${heading}`), element('span', detail));
-    node.append(text);
-    if (action) node.append(action);
-    return node;
-  }
+  });
 
   const isDue = (id) => {
     const task = store.get().tasks[id];
@@ -128,6 +151,75 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
     if (zone.id === 'radio') return store.get().radioTest === 'received';
     return store.get().step === 'depart-valide';
   }
+  const activityOk = (activity) => (activity.task ? !isDue(activity.task.id) : zoneOk(activity.zone));
+  // Prochaine activité à faire, en partant de celle qui suit « after » (et en revenant au début si besoin).
+  function nextActivity(after) {
+    const from = after ? activities.indexOf(after) + 1 : 0;
+    return activities.slice(from).concat(activities.slice(0, from)).find((activity) => activity !== after && !activityOk(activity)) ?? null;
+  }
+
+  function open(activity) {
+    if (!activity) return;
+    clearTimeout(advanceTimer);
+    current = activity;
+    confirmReset = false;
+    justWon = false;
+    panel.hidden = false;
+    root.classList.add('is-zoomed');
+    announce.textContent = '';
+    render();
+    onFocus?.(activity.focus);
+    title.focus();
+  }
+  const openZone = (id) => open(activities.find((activity) => activity.zone.id === id));
+
+  guide.addEventListener('click', () => open(nextActivity()));
+
+  function hide() {
+    clearTimeout(advanceTimer);
+    current = null;
+    world.gesture?.(null);
+    world.targets?.(null);
+    panel.hidden = true;
+    root.classList.remove('is-zoomed');
+    onFocus?.(null);
+    guide.focus();
+  }
+  close.addEventListener('click', hide);
+  root.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && current) hide();
+  });
+
+  function button(key, label, action, message, className = 'camp-button') {
+    const node = element('button', label, className);
+    node.type = 'button';
+    node.dataset.key = key;
+    node.addEventListener('click', () => {
+      action();
+      if (message) announce.textContent = message;
+      render();
+      const next = body.querySelector(`[data-key="${key}"]:not(:disabled)`);
+      (next ?? title).focus();
+    });
+    return node;
+  }
+
+  // Lien vers une autre activité, utilisé pour débloquer une étape.
+  function goTo(id, label) {
+    const node = element('button', label, 'camp-button camp-button-soft');
+    node.type = 'button';
+    node.addEventListener('click', () => openZone(id));
+    return node;
+  }
+
+  function row(heading, detail, ok, action) {
+    const node = element('li', '', ok ? 'camp-row is-ok' : 'camp-row');
+    const text = element('div');
+    text.append(element('strong', `${ok ? '✔' : '⚠'} ${heading}`), element('span', detail));
+    node.append(text);
+    if (action) node.append(action);
+    return node;
+  }
 
   function play(key, build, finish, message) {
     if (!running.has(key)) {
@@ -135,39 +227,44 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
         if (running.get(key) !== game) return;
         running.delete(key);
         finish();
+        world.celebrate?.(current?.zone.id === 'departure' ? 'robot' : current?.zone.id);
         announce.textContent = message;
+        justWon = true;
         render();
-        if (openZone) title.focus();
+        if (!current) return;
+        (body.querySelector('.camp-done .camp-button, .camp-game button') ?? title).focus();
       });
       running.set(key, game);
     }
     return running.get(key);
   }
 
-  function taskCard(task) {
-    const current = store.get().tasks[task.id];
-    const time = new Date(current.dueAt).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-    if (!isDue(task.id)) {
-      return row(task.label, current.done ? 'Terminée' : `Fait. Prochaine échéance : ${time}`, true);
-    }
-    const card = row(task.label, `Échéance : ${time}`, false);
-    card.append(play(`${task.id}:${current.occurrence}`, (win) => games[task.id](win, world), () => store.completeTask(task.id), `${task.label} : réussi.`));
-    return card;
+  function taskGame(task) {
+    const state = store.get().tasks[task.id];
+    const time = new Date(state.dueAt).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    const view = element('div', '', 'camp-task');
+    view.append(
+      element('p', `Avant ${time}${task.everyHours ? ` · toutes les ${task.everyHours} h` : ''}`, 'camp-due'),
+      play(`${task.id}:${state.occurrence}`, (win) => games[task.id](win, world), () => store.completeTask(task.id), `${task.label} : réussi.`),
+    );
+    return view;
   }
 
   function itemRow(item) {
-    const current = store.get().items[item.id];
+    const state = store.get().items[item.id];
     const problem = problemOf(item);
     const detail = `${item.critical ? 'Critique' : 'Facultatif'} · ${problem ?? 'prêt'}`;
     const node = row(item.label, detail, !problem);
     if (problem) {
       const build = item.perDay
-        ? (win) => quantity(item, current.quantity, store.get().durationDays, win)
-        : (win) => charger(current.battery, win);
+        ? (win) => quantity(item, state.quantity, store.get().durationDays, win, world)
+        : (win) => charger(item, state.battery, win, world);
       node.append(play(`item:${item.id}`, build, () => store.fixItem(item.id), `${item.label} : prêt.`));
     }
     return node;
   }
+
+  const tips = () => (forecast ? advice(forecast).map((tip) => element('p', `☀ ${tip}`, 'camp-hint camp-weather-tip')) : []);
 
   // Sac : glisser (ou toucher) chaque objet pour le ranger et le contrôler.
   function bag() {
@@ -180,10 +277,48 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
     const pack = (id) => {
       if (!data.items.some((item) => item.id === id) || state.items[id].checked) return;
       store.checkItem(id);
+      justPacked = id;
       announce.textContent = `${data.items.find((item) => item.id === id).label} rangé dans le sac.`;
       render();
-      (body.querySelector(`[data-item="${id}"]`) ?? title).focus();
+      (body.querySelector('.camp-spots .camp-chip, .camp-table .camp-object, .camp-list .camp-button') ?? title).focus();
     };
+    const left = data.items.filter((item) => !state.items[item.id].checked);
+    const problems = data.items.filter((item) => state.items[item.id].checked && problemOf(item));
+    // Avec la 3D : on touche les objets posés sur la caisse (ou leurs bulles), ils volent dans le sac.
+    if (world.has3D?.()) {
+      const loose = left.map((item, index) => {
+        const chip = spot(`pack-${item.id}`, icons[item.id], `Ranger : ${item.label}`, () => pack(item.id));
+        chip.wrap.classList.add('is-compact');
+        // Deux rangées de trois au-dessus de la caisse : ça tient aussi sur un téléphone.
+        const perRow = Math.min(3, left.length);
+        const row = Math.floor(index / 3);
+        const inRow = row === Math.floor((left.length - 1) / 3) ? left.length - row * 3 : perRow;
+        return { spot: chip, at: 'crate', color: '#f2c46a', offset: [((index % 3) - (inRow - 1) / 2) * 58, -110 + row * 58] };
+      });
+      const hint = left.length
+        ? `Touchez les objets sur la caisse pour les ranger dans le sac (${left.length} restant${left.length > 1 ? 's' : ''}).`
+        : problems.length ? `Sac rempli ! Encore ${problems.length} réglage${problems.length > 1 ? 's' : ''} dans la scène.` : 'Sac complet et contrôlé.';
+      justPacked = null;
+      const zone = element('div', '', 'camp-spots');
+      zone.append(...loose.map(({ spot: chip }) => chip.wrap));
+      view.append(element('p', hint, 'camp-instruction'), ...tips(), zone);
+      // Un réglage à la fois : les bulles ne se chevauchent pas et la consigne reste courte.
+      problems.slice(0, 1).forEach((item) => view.append(play(`item:${item.id}`, item.perDay
+        ? (win) => quantity(item, state.items[item.id].quantity, state.durationDays, win, world)
+        : (win) => charger(item, state.items[item.id].battery, win, world), () => store.fixItem(item.id), `${item.label} : prêt.`)));
+      view.activate = () => {
+        if (!left.length) return;
+        anchor(world, loose, 'bag');
+        world.gesture({ mode: 'pick', onPick: pack });
+      };
+      return view;
+    }
+    const fixes = element('ul', '', 'camp-list');
+    problems.forEach((item) => {
+      const node = itemRow(item);
+      node.dataset.detail = item.id;
+      fixes.append(node);
+    });
     data.items.forEach((item) => {
       const packed = state.items[item.id].checked;
       const node = element('button', '', 'camp-object');
@@ -191,9 +326,11 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
       node.dataset.item = item.id;
       node.append(element('b', icons[item.id]), element('span', packed ? `${problemOf(item) ? '⚠' : '✔'} ${item.label}` : item.label));
       if (packed) {
+        if (item.id === justPacked) node.classList.add('is-new');
         node.addEventListener('click', () => body.querySelector(`[data-detail="${item.id}"]`)?.scrollIntoView({ block: 'nearest' }));
         inside.append(node);
       } else {
+        node.setAttribute('aria-label', `Ranger : ${item.label}`);
         node.draggable = true;
         node.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', item.id));
         node.addEventListener('click', () => pack(item.id));
@@ -205,60 +342,163 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
       event.preventDefault();
       pack(event.dataTransfer.getData('text/plain'));
     });
-    const fixes = element('ul', '', 'camp-list');
-    data.items.filter((item) => state.items[item.id].checked && problemOf(item)).forEach((item) => {
-      const node = itemRow(item);
-      node.dataset.detail = item.id;
-      fixes.append(node);
-    });
-    view.append(element('p', 'Glissez les objets dans le sac, ou touchez-les.'), table, sack, fixes);
+    // Consigne en deux temps : ranger, puis corriger ce qui ne va pas.
+    const hint = left.length
+      ? `1. Touchez ou glissez chaque objet dans le sac (${left.length} restant${left.length > 1 ? 's' : ''}).`
+      : problems.length ? `2. Corrigez ${problems.length > 1 ? 'les objets signalés' : 'l’objet signalé'} ci-dessous.` : 'Sac complet et contrôlé.';
+    justPacked = null;
+    view.append(element('p', hint, 'camp-hint'), ...tips());
+    if (left.length) view.append(table);
+    view.append(sack, fixes);
     return view;
   }
 
-  function content(zone) {
-    if (zone.id === 'pack') return bag();
-    const list = element('ul', '', 'camp-list');
-    if (zone.tasks) {
-      list.append(...data.tasks.filter((task) => zone.tasks.includes(task.id)).map(taskCard));
-    } else if (zone.id === 'radio') {
-      const radio = data.items.find((item) => item.id === 'radio');
-      const done = store.get().radioTest === 'received';
-      const blocked = Boolean(problemOf(radio));
-      const detail = done ? 'Signal reçu (simulé)' : blocked ? 'Ouvrez le sac : la radio doit être contrôlée et rechargée.' : 'Prêt à régler';
-      const node = row('Test radio', detail, done);
-      if (!done && !blocked) node.append(play('radio-test', (win) => tuning(win, world), () => store.testRadio(), 'Signal radio reçu.'));
-      list.append(node);
+  // Départ : les blocages sont des bulles posées sur le sac et la parabole, on touche le rover pour partir.
+  function departure() {
+    const view = element('div', '', 'camp-game');
+    const message = element('p', '', 'camp-feedback');
+    message.setAttribute('role', 'status');
+    const list = [];
+    if (store.get().step === 'depart-valide') {
+      view.append(element('p', '✔ Départ validé. Le cockpit sera bientôt disponible.', 'camp-instruction'));
     } else {
-      const done = store.get().step === 'depart-valide';
-      const blockers = departureBlockers(data, store.get());
-      if (done) {
-        list.append(row('Départ validé', 'Le cockpit sera bientôt disponible.', true));
-      } else {
-        list.append(...blockers.map((reason) => row(reason, 'À régler avant de partir', false)));
-        const go = button('depart', 'Partir en raid', () => store.depart(), 'Départ validé.');
-        go.disabled = blockers.length > 0;
-        list.append(go);
+      const missing = data.items.filter((item) => item.critical && problemOf(item));
+      if (missing.length) {
+        const chip = spot('block-pack', '🎒', `Sac : ${missing.length} à régler`, () => openZone('pack'));
+        chip.state('flagged');
+        list.push({ spot: chip, at: 'pack', color: '#ff8d82' });
       }
-      list.append(button('reset', 'Recommencer la mission', () => { store.reset(); running.clear(); world.robot({ x: 2, y: 4, turn: 0 }); world.aim(0, 0); }, 'Mission réinitialisée.'));
+      if (store.get().radioTest !== 'received') {
+        const chip = spot('block-radio', '📡', 'Radio : à tester', () => openZone('radio'));
+        chip.state('flagged');
+        list.push({ spot: chip, at: 'dish', color: '#ff8d82' });
+      }
+      const blocked = departureBlockers(data, store.get()).length > 0;
+      const rover = spot('rover', '🚀', blocked ? 'Départ bloqué' : 'Partir en raid !', () => {
+        if (departureBlockers(data, store.get()).length) {
+          rover.flash('bad');
+          message.textContent = 'Le rover refuse : réglez d’abord les bulles rouges.';
+          return;
+        }
+        world.burst?.('rover', true);
+        world.celebrate?.('robot');
+        // Le rover part vraiment vers les dunes.
+        setTimeout(() => world.robot({ x: 3, y: -9, turn: 0 }), 500);
+        store.depart();
+        announce.textContent = 'Départ validé.';
+        render();
+      });
+      rover.state(blocked ? 'idle' : 'ok');
+      list.push({ spot: rover, at: 'rover', color: blocked ? '#9aa3b8' : '#79dfc8' });
+      view.append(element('p', blocked ? 'Touchez les bulles rouges pour lever les blocages, puis le rover pour partir.' : 'Tout est prêt : touchez le rover pour partir !', 'camp-instruction'), ...tips());
+      const zone = element('div', '', 'camp-spots');
+      zone.append(...list.map(({ spot: chip }) => chip.wrap));
+      view.append(zone, message);
     }
-    return list;
+    const reset = element('div', '', 'camp-reset');
+    if (confirmReset) {
+      reset.append(
+        element('p', 'Effacer toute la préparation ?'),
+        button('reset-yes', 'Oui, tout recommencer', () => {
+          store.reset();
+          running.clear();
+          confirmReset = false;
+          world.robot({ x: 2, y: 4, turn: 0 });
+          world.aim(0, 0);
+        }, 'Mission réinitialisée.', 'camp-button camp-danger'),
+        button('reset', 'Annuler', () => { confirmReset = false; }, ''),
+      );
+    } else {
+      reset.append(button('reset', 'Recommencer la mission', () => { confirmReset = true; }, '', 'camp-button camp-button-soft'));
+    }
+    const more = keys(world, reset);
+    more.querySelector('summary').textContent = '⚙ Plus d’options';
+    more.open = confirmReset;
+    view.append(more);
+    view.activate = () => anchor(world, list);
+    return view;
+  }
+
+  function radioTest() {
+    const radio = data.items.find((item) => item.id === 'radio');
+    const done = store.get().radioTest === 'received';
+    const blocked = Boolean(problemOf(radio));
+    if (done) return element('p', '✔ Signal reçu (simulé).', 'camp-hint');
+    if (blocked) {
+      const view = element('div', '', 'camp-task');
+      view.append(element('p', `La radio n’est pas prête : ${problemOf(radio)}. Rangez-la et rechargez-la d’abord.`, 'camp-hint'), goTo('pack', 'Aller au sac →'));
+      return view;
+    }
+    return play('radio-test', (win) => tuning(win, world), () => store.testRadio(), 'Signal radio reçu.');
+  }
+
+  function content(activity) {
+    if (activity.task) return taskGame(activity.task);
+    if (activity.zone.id === 'pack') return bag();
+    if (activity.zone.id === 'radio') return radioTest();
+    return departure();
+  }
+
+  // Activité réussie : bravo, puis passage automatique à la suivante.
+  function doneBox(activity) {
+    const box = element('div', '', 'camp-done');
+    const next = nextActivity(activity);
+    box.append(element('p', '✔ Bravo, c’est fait !'));
+    if (next) {
+      box.append(button('next', `Suivant : ${next.label} →`, () => open(next), '', 'camp-button camp-start-inline'));
+    } else {
+      box.append(button('next', 'Tout est prêt : aller au départ →', () => openZone('departure'), '', 'camp-button camp-start-inline'));
+    }
+    if (justWon && next) {
+      clearTimeout(advanceTimer);
+      advanceTimer = setTimeout(() => { if (current === activity) open(next); }, 1800);
+    }
+    return box;
   }
 
   function render() {
+    const next = nextActivity();
+    const ready = activities.filter(activityOk).length;
     zones.forEach((zone, index) => {
       const ok = zoneOk(zone);
-      markers[index].textContent = `${ok ? '✔' : '⚠'} ${zone.label}`;
-      markers[index].classList.toggle('is-ok', ok);
+      const isNext = zone === next?.zone;
+      const marker = markers[index];
+      marker.textContent = `${ok ? '✔' : isNext ? '➜' : '○'} ${zone.label}`;
+      marker.setAttribute('aria-label', `${zone.title} : ${ok ? 'prêt' : isNext ? 'prochaine étape' : 'à faire'}`);
+      marker.classList.toggle('is-ok', ok);
+      marker.classList.toggle('is-next', isNext);
     });
+    meter.value = ready;
+    progressLabel.textContent = `Préparation : ${ready}/${activities.length} activités faites`;
+    guide.textContent = next ? `▶ ${ready ? 'Continuer' : 'Commencer'} : ${next.label}` : '✔ Camp prêt, départ validé';
+    guide.disabled = !next;
+    activities.forEach((activity, index) => {
+      const ok = activityOk(activity);
+      const node = dotButtons[index];
+      node.textContent = ok ? '✔' : String(index + 1);
+      node.classList.toggle('is-ok', ok);
+      node.classList.toggle('is-current', activity === current);
+      node.setAttribute('aria-label', `Activité ${index + 1} : ${activity.label}, ${ok ? 'faite' : 'à faire'}`);
+      if (activity === current) node.setAttribute('aria-current', 'step');
+      else node.removeAttribute('aria-current');
+    });
+
+    const packed = data.items.filter((item) => store.get().items[item.id].checked).map((item) => item.id);
+    world.items({ packed, unpacked: data.items.map((item) => item.id).filter((id) => !packed.includes(id)) });
+    if (!running.has('item:water')) world.stock(packed.includes('water') ? store.get().items.water.quantity : 0);
     if (!isDue('solar')) world.dirt(0);
     else if (!running.has(`solar:${store.get().tasks.solar.occurrence}`)) world.dirt(1);
-    const next = nextZone();
-    const index = next ? zones.indexOf(next) + 1 : zones.length;
-    guide.textContent = next ? `Prochaine action (${index}/${zones.length}) : ${next.title} →` : '✔ Camp prêt, départ validé';
-    if (!openZone) return;
-    title.textContent = openZone.title;
-    const warning = store.isPersistent() ? [] : [element('p', 'Sauvegarde indisponible : la reprise après fermeture ne sera pas possible.')];
-    body.replaceChildren(...warning, content(openZone), element('p', 'Quantités, batteries et signaux sont simulés.', 'camp-note'));
+    if (!current) return;
+
+    title.textContent = current.label;
+    const warning = store.isPersistent() ? [] : [element('p', 'Sauvegarde indisponible : la reprise après fermeture ne sera pas possible.', 'camp-hint')];
+    const finished = activityOk(current) && current.zone.id !== 'departure';
+    body.replaceChildren(...warning, finished ? doneBox(current) : content(current));
+    justWon = false;
+    // Les mini-jeux visibles prennent la main sur les gestes et les bulles de la scène 3D.
+    world.gesture?.(null);
+    world.targets?.(null);
+    body.querySelectorAll('.camp-game, .camp-bag-view').forEach((game) => game.activate?.());
   }
 
   // Sans positions 3D, les boutons restent alignés dans la barre du bas.
@@ -272,5 +512,6 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
   }
 
   render();
-  return { refresh: render, place, current: () => openZone?.id ?? null };
+  loadWeather();
+  return { refresh: render, place, current: () => current?.focus ?? null };
 }
