@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "site": "Station spatiale internationale, module de détente",
+  "startTokens": 10,
+  "rescueTokens": 3,
+  "handSize": 3,
+  "machines": [
+    { "id": "cards", "label": "Table des cartes d’incident", "short": "Cartes", "icon": "🃏" },
+    { "id": "slot", "label": "Machine à sous solaire", "short": "Machine à sous", "icon": "🎰" },
+    { "id": "roulette", "label": "Roulette sans gravité", "short": "Roulette", "icon": "🎡" },
+    { "id": "claw", "label": "Pince robotique", "short": "Pince", "icon": "🦾" },
+    { "id": "protocol", "label": "Table du protocole lunaire", "short": "Protocole", "icon": "🎲" }
+  ],
+  "protocols": {
+    "double-canal": {
+      "label": "Double canal radio",
+      "short": "Double canal",
+      "check": "Tester le canal principal et le canal de secours",
+      "why": "Au Namib, la radio n’a répondu qu’une fois rechargée : un seul canal ne suffit pas pour se fier au contact."
+    },
+    "relais-orbital": {
+      "label": "Relais orbital",
+      "short": "Relais orbital",
+      "check": "Envoyer un message pendant le passage du satellite relais",
+      "why": "Au pôle sud lunaire, la Terre reste très basse sur l’horizon : un relais en orbite évite les reliefs qui la cachent."
+    },
+    "balise-auto": {
+      "label": "Balise automatique",
+      "short": "Balise auto",
+      "check": "Vérifier que la balise émet seule quand la radio est coupée",
+      "why": "Au Namib, un signal absent ne prouvait rien : la balise donne un signe de vie même sans opérateur."
+    }
+  },
+  "topics": {
+    "communication": "Communication",
+    "pression": "Fuites et pression",
+    "eva": "Sorties dans l’espace",
+    "alerte": "Alarmes",
+    "energie": "Énergie",
+    "debris": "Débris"
+  },
+  "mistakes": {
+    "paniquer": "Réaction trop forte : on mesure d’abord la vitesse du danger avant de tout abandonner.",
+    "attendre": "Attendre laisse le problème grandir : on agit tant qu’on a du temps.",
+    "ignorer": "Une alarme se vérifie, elle ne s’ignore pas.",
+    "improviser": "Une idée improvisée peut aggraver la situation : on suit une méthode connue.",
+    "insister": "Continuer comme avant use le temps et l’énergie sans rien apprendre de nouveau.",
+    "supposer": "C’est une hypothèse non vérifiée : il faut une preuve avant de conclure.",
+    "seul": "Couper le lien avec l’équipe prive de l’information qui protège."
+  },
+  "incidents": [
+    {
+      "id": "namib-radio",
+      "topic": "communication",
+      "title": "Silence radio au Namib",
+      "when": "Mission Namib (scénario simulé)",
+      "supports": "double-canal",
+      "situations": [
+        "Au camp du Namib, l’appel radio de {heure} h reste sans réponse. La batterie de la radio affiche {batterie} %.",
+        "Test radio au Namib : aucun retour de la base après {essais} appels. Le voyant de charge de la radio clignote."
+      ],
+      "good": [
+        "Recharger la radio, puis refaire un appel test à heure fixe",
+        "Recharger, passer sur le second canal et noter l’heure de chaque essai"
+      ],
+      "traps": [
+        { "level": 1, "mistake": "improviser", "text": "Partir à pied chercher la base", "why": "Quitter le camp sans liaison ajoute un risque : la panne venait de la batterie, pas de la base." },
+        { "level": 1, "mistake": "attendre", "text": "Éteindre la radio jusqu’au lendemain", "why": "Sans liaison jusqu’au lendemain, personne ne sait que le camp va bien." },
+        { "level": 2, "mistake": "insister", "text": "Rappeler chaque minute sur le même canal", "why": "Insister sur le même canal vide la batterie : on change une chose à la fois (la charge, puis le canal)." },
+        { "level": 3, "mistake": "supposer", "text": "Prendre le silence pour un « tout va bien »", "why": "Un silence ne prouve rien : c’est exactement ce que le test du Namib a montré." }
+      ],
+      "vars": { "heure": [7, 19], "batterie": [6, 18], "essais": [2, 4] },
+      "lesson": "Au Namib, la radio n’a répondu qu’une fois rechargée : on vérifie l’énergie, puis on garde un canal de secours.",
+      "source": { "label": "Scénario de la mission Namib", "url": "" }
+    },
+    {
+      "id": "soyouz-fuite",
+      "topic": "pression",
+      "title": "Petite fuite d’air à bord",
+      "when": "Août 2018, Soyouz MS-09",
+      "supports": "relais-orbital",
+      "situations": [
+        "Nuit à bord. Le contrôle au sol voit la pression de la station baisser lentement. L’équipage dort.",
+        "Le sol signale une petite fuite d’air quelque part dans la station. La pression baisse doucement : l’équipage a plusieurs heures devant lui."
+      ],
+      "good": [
+        "Fermer les écoutilles module par module pour isoler la fuite",
+        "Isoler les modules un à un en surveillant la pression, puis colmater"
+      ],
+      "traps": [
+        { "level": 1, "mistake": "paniquer", "text": "Évacuer tout de suite et rentrer sur Terre", "why": "La baisse était lente : il y avait le temps de chercher. Rentrer aurait abandonné la station pour une fuite réparable." },
+        { "level": 1, "mistake": "attendre", "text": "Attendre le matin : la baisse est faible", "why": "Une fuite ne se répare pas seule : plus on attend, plus on perd d’air." },
+        { "level": 2, "mistake": "improviser", "text": "Chercher le sifflement partout à la fois", "why": "Sans isoler les modules, on cherche dans toute la station : les écoutilles réduisent la zone à fouiller." },
+        { "level": 3, "mistake": "supposer", "text": "Boucher le premier trou trouvé et classer l’affaire", "why": "Après la rustine, l’équipage a continué à surveiller la pression pour vérifier qu’elle tenait." }
+      ],
+      "lesson": "En août 2018, le sol a vu la pression baisser. L’équipage a trouvé un trou d’environ 2 mm dans le module orbital du Soyouz MS-09, l’a couvert de ruban, puis colmaté avec de la résine sur une gaze.",
+      "source": { "label": "NASA, blog de l’ISS, 30 août 2018", "url": "https://blogs.nasa.gov/spacestation/2018/08/30/international-space-station-status-3" }
+    },
+    {
+      "id": "casque-eau",
+      "topic": "eva",
+      "title": "De l’eau dans le casque",
+      "when": "16 juillet 2013, sortie EVA 23",
+      "supports": "balise-auto",
+      "situations": [
+        "Sortie dans l’espace : un astronaute sent de l’eau froide derrière la tête, dans son casque. La quantité augmente.",
+        "Pendant une sortie, de l’eau s’accumule dans le casque d’un astronaute. Elle gêne sa vue et couvre ses écouteurs radio."
+      ],
+      "good": [
+        "Interrompre la sortie et regagner le sas, guidé par son coéquipier",
+        "Arrêter tout de suite et rentrer au sas en suivant la ligne de sécurité"
+      ],
+      "traps": [
+        { "level": 1, "mistake": "insister", "text": "Finir la tâche en cours avant de rentrer", "why": "L’eau montait : chaque minute dehors augmentait le risque. La tâche pouvait attendre." },
+        { "level": 1, "mistake": "improviser", "text": "Ouvrir la visière pour vider l’eau", "why": "Impossible dans le vide : la combinaison fermée est la seule protection." },
+        { "level": 2, "mistake": "supposer", "text": "Accuser la poche à boire et continuer", "why": "C’est l’explication retenue après la sortie précédente, sans vérification. La vraie cause : un filtre bouché dans la combinaison." },
+        { "level": 3, "mistake": "attendre", "text": "Rester immobile en attendant les consignes radio", "why": "L’eau couvrait les écouteurs : la radio devenait difficile à entendre. Il fallait rentrer avec son coéquipier." }
+      ],
+      "lesson": "Le 16 juillet 2013, Luca Parmitano a eu environ 1,5 litre d’eau dans son casque. La sortie a été écourtée. Cause trouvée ensuite : un filtre bouché de la combinaison.",
+      "source": { "label": "NASA, « EVA 23 », 2023", "url": "https://www.nasa.gov/history/10-years-ago-eva-23-how-a-high-visibility-close-call-cut-short-a-spacewalk/" }
+    },
+    {
+      "id": "ammoniac",
+      "topic": "alerte",
+      "title": "Alarme ammoniac",
+      "when": "14 janvier 2015",
+      "supports": "double-canal",
+      "situations": [
+        "3 h 58 du matin : l’alarme « fuite d’ammoniac » retentit dans la partie américaine de la station.",
+        "Un capteur annonce de l’ammoniac toxique dans un module. L’équipage ne sent rien."
+      ],
+      "good": [
+        "S’abriter dans le segment russe, fermer l’écoutille, puis croiser les mesures",
+        "Évacuer la zone par précaution, puis vérifier avec d’autres capteurs"
+      ],
+      "traps": [
+        { "level": 1, "mistake": "ignorer", "text": "Ignorer l’alarme : personne ne sent d’odeur", "why": "L’ammoniac est toxique : on se protège d’abord, on vérifie ensuite." },
+        { "level": 1, "mistake": "improviser", "text": "Ouvrir les écoutilles pour aérer", "why": "On répandrait le gaz dans toute la station au lieu de l’enfermer." },
+        { "level": 2, "mistake": "supposer", "text": "Revenir dès que l’alarme se tait", "why": "Une alarme qui se tait ne prouve rien : on revient quand d’autres mesures confirment qu’il n’y a pas de fuite." },
+        { "level": 3, "mistake": "ignorer", "text": "Débrancher le capteur qui sonne", "why": "Le capteur peut avoir raison : on le compare à d’autres données avant de conclure." }
+      ],
+      "lesson": "Le 14 janvier 2015, l’équipage s’est abrité dans le segment russe. Les données ont montré une fausse alarme : aucune fuite. Retour environ 11 heures plus tard.",
+      "source": { "label": "NASA, blog de l’ISS, 14 janvier 2015", "url": "https://www.nasa.gov/blogs/spacestation/2015/01/14/space-station-update-2" }
+    },
+    {
+      "id": "aile-dechiree",
+      "topic": "energie",
+      "title": "Aile solaire déchirée",
+      "when": "Novembre 2007, mission STS-120",
+      "supports": "double-canal",
+      "situations": [
+        "En dépliant une aile solaire, l’équipage voit deux déchirures apparaître dans le panneau.",
+        "Une aile solaire se déchire pendant son déploiement : la station risque de perdre une partie de son énergie."
+      ],
+      "good": [
+        "Stopper le déploiement et préparer une réparation en sortie",
+        "Arrêter le dépliage, puis réparer avant de finir de l’ouvrir"
+      ],
+      "traps": [
+        { "level": 1, "mistake": "insister", "text": "Continuer à déplier pour voir si ça tient", "why": "Tirer sur une toile déchirée agrandit la déchirure." },
+        { "level": 1, "mistake": "paniquer", "text": "Couper toute l’électricité de la station", "why": "La station a plusieurs canaux d’énergie : on isole l’aile abîmée, pas tout." },
+        { "level": 2, "mistake": "improviser", "text": "Envoyer un astronaute sans le bras robotique", "why": "La déchirure était loin et haute : il a fallu le bras robotique et une rallonge pour l’atteindre." },
+        { "level": 3, "mistake": "supposer", "text": "Replier l’aile et l’abandonner", "why": "La réparation a marché : l’aile a ensuite pu être entièrement dépliée." }
+      ],
+      "lesson": "Le 3 novembre 2007, Scott Parazynski, porté au bout du bras robotique, a renforcé l’aile déchirée avec des attaches improvisées surnommées « boutons de manchette ».",
+      "source": { "label": "ESA, réparation de l’aile solaire, 2007", "url": "https://www.esa.int/ESA_Multimedia/Images/2007/11/Spacewalk_to_repair_the_Station_s_torn_solar_array" }
+    },
+    {
+      "id": "debris",
+      "topic": "debris",
+      "title": "Nuage de débris",
+      "when": "15 novembre 2021",
+      "supports": "relais-orbital",
+      "situations": [
+        "Le contrôle au sol réveille l’équipage : un nuage de débris croise l’orbite de la station.",
+        "Un essai antisatellite vient de créer plus de 1 500 débris suivis. La station va passer près du nuage."
+      ],
+      "good": [
+        "S’abriter dans les vaisseaux amarrés, écoutilles fermées",
+        "Fermer les écoutilles des modules et attendre dans les capsules de retour"
+      ],
+      "traps": [
+        { "level": 1, "mistake": "improviser", "text": "Regarder les débris par le hublot", "why": "Un débris de quelques centimètres traverse une paroi : on se met à l’abri, pas à la fenêtre." },
+        { "level": 1, "mistake": "ignorer", "text": "Ignorer l’alerte : l’espace est immense", "why": "Le sol suit ces débris parce qu’ils croisent vraiment l’orbite de la station." },
+        { "level": 2, "mistake": "supposer", "text": "S’abriter une fois, puis tout reprendre", "why": "La station fait le tour de la Terre en 90 minutes environ : elle peut repasser près du nuage à chaque tour." },
+        { "level": 3, "mistake": "seul", "text": "Couper la radio pour se concentrer", "why": "C’est le sol qui suit les débris : la liaison dit quand se protéger." }
+      ],
+      "lesson": "Le 15 novembre 2021, après un essai antisatellite russe, les sept membres d’équipage se sont abrités dans leurs vaisseaux Soyouz et Crew Dragon.",
+      "source": { "label": "Space.com, 16 novembre 2021", "url": "https://www.space.com/nasa-chief-condemns-russian-anti-satellite-test" }
+    }
+  ],
+  "slot": {
+    "symbols": ["☀️", "🌑", "🛰️", "⚡", "🌍", "7️⃣"],
+    "sun": 0,
+    "pulls": 3
+  },
+  "roulette": {
+    "sectors": 12,
+    "greens": [0, 6],
+    "radius": 0.45,
+    "payout": { "rouge": 2, "noir": 2, "vert": 5 }
+  },
+  "facts": [
+    "L’ISS fait le tour de la Terre en 90 minutes environ : 16 levers de Soleil par jour.",
+    "L’ISS vole à environ 400 km d’altitude, à près de 28 000 km/h.",
+    "Le bras Canadarm2 mesure 17,6 m et peut se déplacer « à quatre pattes » d’un point d’ancrage à l’autre.",
+    "À bord, l’eau des urines et de la transpiration est recyclée en eau potable.",
+    "En apesanteur, une flamme de bougie est ronde et bleue.",
+    "Les astronautes dorment dans des sacs de couchage attachés à la paroi, pour ne pas dériver dans le module.",
+    "Les ailes solaires de l’ISS couvrent environ 2 500 m², près de dix terrains de tennis."
+  ]
+}

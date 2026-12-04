@@ -1,5 +1,5 @@
 {
-  "name": "base-lunaire",
+  "name": "casino-orbital",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,8 @@
     "build": "vite build",
     "build:watch": "vite build --watch",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:php": "php tests/cards.test.php"
   },
   "dependencies": {
     "three": "0.187.0"

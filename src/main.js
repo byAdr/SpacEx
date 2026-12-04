@@ -1,5 +1,5 @@
-import { createMoon } from './features/moon/moonPreview.js';
+import { createIss } from './features/iss/issPreview.js';
 
-// Page autonome du niveau « Base lunaire ». Un site hôte appelle createMoon avec son propre
+// Page autonome du niveau ISS « Casino orbital ». Un site hôte appelle createIss avec son propre
 // retour (onBack) et sa suite (onFinish) : voir README.
-createMoon(document.querySelector('#content')).show();
+createIss(document.querySelector('#content')).show();

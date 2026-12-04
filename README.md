@@ -1,12 +1,24 @@
-# Niveau « Base lunaire »
+# Niveau « Casino orbital » (ISS)
 
-Niveau 3D autonome : au pôle sud de la Lune, le joueur prépare la base avant de repartir. Il fait 7 activités directement sur les objets de la scène (combinaison, panneau solaire, fuite de l’habitat, serre touchée par une micrométéorite, antenne, tri des échantillons, vérification du protocole ISS). Un bilan relie ensuite le test radio du Namib, le protocole choisi à l’ISS et la vérification lunaire, puis le module de remontée décolle et un écran de fin s’affiche.
+Niveau 3D autonome : une salle d’arcade dans un module de l’ISS. Le joueur y va **quand il veut et dans l’ordre qu’il veut** : pas de mission imposée. Cinq machines utilisent toutes les mêmes jetons d’entraînement (sans valeur) et apprennent quelque chose de vrai sur la station :
 
-Ce README s’adresse à une IA (ou à un dev) qui doit **intégrer ce niveau dans un autre site**, à côté des niveaux Namib et ISS. Lisez-le en entier avant de toucher au code.
+Chaque machine tient en **un seul geste** : un gros bouton dans le panneau, la scène 3D montre le résultat.
+
+| Machine | Le geste | Ce qu’on apprend |
+| --- | --- | --- |
+| 🃏 Cartes d’incident | Choisir A, B ou C. Le croupier donne un conseil… qui est parfois un **bluff** (+1 jeton si tu ne le suis pas et que tu as juste). Main de 3 cartes. | Les bons réflexes face à de vrais incidents (fuite du Soyouz 2018, casque inondé de Parmitano 2013, alarme ammoniac 2015, aile solaire déchirée 2007, débris 2021, test radio du Namib) |
+| 🎰 Machine à sous solaire | « Jouer », puis « Stop » arrête les rouleaux un par un. Deux ☀️ : gagné. | Orbite de 90 min, ailes solaires qui suivent le Soleil |
+| 🎡 Roulette sans gravité | Toucher une couleur : la roue tourne, la bille décide. Probabilités et avantage de la banque affichés. | Gravité artificielle : g = ω²r |
+| 🦾 Pince robotique | La pince va et vient ; « Attraper » la fait descendre sur le cargo. | Capture de cargos par Canadarm2 |
+| 🎲 Protocole lunaire | Toucher un protocole : le jeton est posé, avec les **cotes** du croupier. | Choix du protocole radio que la base lunaire vérifiera |
+
+Quand les cinq machines sont réussies : « Jackpot orbital », pluie de jetons et bilan Namib → ISS → Lune.
+
+Ce README s’adresse à une IA (ou à un dev) qui doit **intégrer ce niveau dans un autre site**, à côté des niveaux Namib et Lune. Lisez-le en entier avant de toucher au code.
 
 ## Lancer le niveau seul
 
-Utilisez Node.js 24 et PHP 8.3 ou plus récent.
+Utilisez Node.js 24 et PHP 8.3 ou plus récent (avec l’extension cURL pour l’IA en ligne).
 
 ```sh
 npm ci
@@ -16,89 +28,109 @@ php -S 127.0.0.1:8000 -t public
 
 Ouvrez http://127.0.0.1:8000/. Options dans l’adresse :
 
-- `?seed=1234` rejoue exactement la même partie (mêmes valeurs des mini-jeux, même décor).
-- `?protocole=relais-orbital` force un protocole ISS pour une démo (`double-canal`, `relais-orbital` ou `balise-auto`).
+- `?seed=1234` rejoue exactement la même partie (mêmes rouleaux, même vitesse de roulette, même dérive du cargo, mêmes cartes).
+- `?radio=recu` ou `?radio=absent` simule le résultat du test radio du Namib pour une démo.
+- `?seed=777` passe la salle en mode doré (easter egg).
 
-Le PHP (`public/index.php`, `app/`) ne fait que servir la page et lire le manifeste Vite (`public/assets/.vite/manifest.json`). N’importe quel serveur statique convient pour le niveau lui-même.
+Vérifications : `npm run lint`, `npm test` (Vitest), `php tests/cards.test.php` (API PHP) et `npm run build`.
 
-Vérifications : `npm run lint`, `npm test` (Vitest) et `npm run build`.
+## L’IA : le croupier
+
+Elle a deux étages, et le jeu marche entièrement sans réseau.
+
+1. **Croupier local** (`src/mission/croupier.js`, toujours actif) :
+   - suit ce que le joueur maîtrise par thème avec un **traçage bayésien des connaissances** (BKT) ;
+   - choisit l’incident suivant là où le joueur est le plus faible, explique pourquoi (« Pourquoi cette carte ? ») et règle la difficulté (niveaux 1 à 3) ;
+   - **bluffe** de temps en temps (il annonce une mauvaise réponse ; plus le joueur maîtrise le thème, plus il bluffe) ;
+   - calcule les **cotes** de la table du protocole à partir de toute la partie (test du Namib, cartes, énergie de la machine à sous, pince), par un petit calcul bayésien.
+2. **Groq en option** : s’il a une clé, un modèle de langage réécrit le texte de la carte (situation, 3 choix, explications) à partir de l’incident réel choisi par le croupier. Le croupier garde la main sur le choix de l’incident, le niveau, le bluff et l’ordre des réponses. La réponse est validée côté serveur (schéma JSON strict, longueurs, balises retirées) ; en cas d’échec, la carte locale est utilisée. Un badge indique toujours la source : « IA Groq » ou « IA locale ».
+
+### Clé Groq : chaque joueur colle la sienne
+
+Le bouton **🔑 Clé Groq** ouvre une fenêtre où le joueur colle sa propre clé (`gsk_…`, créée sur https://console.groq.com/keys).
+
+- La clé reste **dans le navigateur** : `sessionStorage` si la case « garder jusqu’à la fermeture de l’onglet » est cochée, sinon en mémoire seulement.
+- Elle est envoyée au PHP dans l’en-tête `X-Groq-Key` à chaque demande de carte. Le serveur la transmet à Groq et ne l’écrit **nulle part** (ni fichier, ni journal, ni réponse).
+- Sans clé, clé refusée, quota atteint ou réseau coupé : repli sur le croupier local, avec un message clair.
+
+⚠️ **Écart avec AGENTS.md** : AGENTS.md prévoit une clé Groq en variable d’environnement du serveur. Ici, la clé vient d’abord du joueur. La variable d’environnement reste prise en charge : si l’en-tête est absent, `app/cards.php` lit `GROQ_API_KEY` (et `GROQ_MODEL`, par défaut `openai/gpt-oss-20b`). N’écrivez jamais de clé dans un fichier du dépôt.
+
+### API PHP
+
+`POST api/cards.php` (fichier `public/api/cards.php`, logique dans `app/cards.php`).
+
+- Corps JSON de 2 Ko au plus : `{ "incident": "soyouz-fuite", "level": 2, "seed": 1234 }`.
+- Réponse : `{ "mode": "ia", "card": { … } }` ou `{ "mode": "repli", "error": "no_key" }` (codes : `no_key`, `bad_key`, `rate_limited`, `quota`, `timeout`, `upstream`, `invalid_output`, `unavailable`, `server`, `bad_request`, `method`).
+- Limite : 12 demandes par minute et par adresse IP (hachée, fichier temporaire).
+
+Sur un hébergement sans PHP, le niveau marche quand même : la demande échoue et le croupier local prend le relais.
 
 ## Ce qu’il faut copier
 
 | Chemin | Rôle |
 | --- | --- |
-| `src/features/moon/moonPreview.js` | **Point d’entrée** : `createMoon`. Construit la page, charge la scène 3D à la demande, affiche les crédits. |
-| `src/features/moon/flow.js` | Déroulé guidé : ordre des activités, panneau, bilan, recommencer, écran de fin. |
-| `src/features/moon/games.js` | Les mini-jeux (un par activité). |
-| `src/features/moon/scenario.js` | Tirages aléatoires avec graine (`createRandom`, `seedFrom`) et valeurs de chaque partie. |
-| `src/features/moon/ui.js` | Petites aides DOM : bulles ancrées sur la scène, boutons à maintenir, touches clavier. |
-| `src/features/moon/base.css`, `moon.css` | Tous les styles, limités à `.camp.moon` et à ses enfants. |
-| `src/scene/moon.js` | Scène Three.js : caméra, objets, rover, serre, décollage. |
-| `src/scene/moonModels.js`, `src/scene/moonDecor.js` | Objets générés dans le moteur (habitat, rover, bacs…) et décor aléatoire (cratères, rochers, serre, caisses, ciel). |
-| `src/mission/lunar.js` | Règles pures : choix du protocole, blocages du décollage, bilan. |
-| `src/mission/moonStore.js` | Sauvegarde du niveau dans `localStorage`. |
-| `src/data/moon.json` | Données : activités, protocoles, seuils. |
-| `Assets/` | Les 8 modèles GLB utilisés et `CREDITS.md`. Les chemins sont fixés par `import.meta.glob('../../Assets/...')` dans `src/scene/moon.js` : gardez la même position relative, ou corrigez ces globs. |
-| `tests/lunar.test.js` | Tests Vitest des règles, de la sauvegarde, des tirages et du décor. |
+| `src/features/iss/issPreview.js` | **Point d’entrée** : `createIss`. Construit la page, charge la scène 3D à la demande, affiche les crédits. |
+| `src/features/iss/flow.js` | La salle : en-tête (jetons, clé, son), machines en accès libre, fenêtre de la clé Groq, jackpot, easter eggs. |
+| `src/features/iss/games.js` | Les 5 machines. |
+| `src/features/iss/aiCards.js` | Clé côté navigateur, appel à l’API, fusion carte IA + croupier. |
+| `src/features/iss/scenario.js` | Tirages avec graine (`createRandom`, `seedFrom`) et physique des machines. |
+| `src/features/iss/sound.js` | Sons générés par Web Audio (aucun fichier audio). |
+| `src/features/iss/base.css`, `iss.css` | Tous les styles, limités à `.camp.iss` et à ses enfants. |
+| `src/scene/iss.js`, `src/scene/issModels.js` | Scène Three.js et objets générés dans le moteur (module, machines, roulette, cartes, bras, cargo…). |
+| `src/mission/croupier.js` | L’IA locale (règles pures, testées). |
+| `src/mission/issStore.js` | Sauvegarde du niveau et écriture du protocole partagé. |
+| `src/data/iss.json` | Données : machines, incidents sourcés, protocoles, réglages. |
+| `app/cards.php`, `public/api/cards.php` | API des cartes Groq (facultative). |
+| `app/404.php` + routage dans `public/index.php` | Page 404 « Zéro vert » (facultative). |
+| `Assets/earth.glb`, `Assets/astronaute-leger.glb`, `Assets/Voting machine by jeremy - aT0tlNvHr4f.glb`, `Assets/Drill by Kay Lousberg - 8uBbH7Dvmb.glb`, `Assets/Casino by Poly by Google - ch4RRNmqTUI.glb`, `Assets/CREDITS.md` | Les 5 modèles GLB utilisés (environ 1,1 Mo) et leurs crédits : Terre, croupier, borne de la machine à sous, tête de la pince, pupitre « Casino ». Chemins fixés dans `MODELS` et `import.meta.glob` de `src/scene/iss.js`. Sans eux, des formes générées prennent le relais (sauf le pupitre, purement décoratif). |
+| `tests/iss.test.js`, `tests/cards.test.php` | Tests du croupier, de la sauvegarde, des tirages, de la fusion IA et de l’API PHP. |
 
-La seule dépendance d’exécution est `three@0.187.0`. Le build attend Vite 8, parce que `import.meta.glob` avec `?url` copie les modèles dans le build. Avec un autre bundler, remplacez ces globs par des imports d’URL équivalents.
+La seule dépendance d’exécution est `three@0.187.0`. Le build attend Vite 8 (`import.meta.glob` avec `?url`).
 
 ## Intégration dans un site
 
 ```js
-import { createMoon } from './features/moon/moonPreview.js';
+import { createIss } from './features/iss/issPreview.js';
 
-const moon = createMoon(document.querySelector('#mon-conteneur'), {
-  onBack: () => { location.hash = '#/iss'; },   // facultatif : bouton « ← Retour »
-  onFinish: (state) => { /* le module a décollé : fin de la mission */ },
-  backLabel: '← Station ISS',                    // facultatif
-  protocol: 'relais-orbital',                    // facultatif, voir « Contrat avec l’ISS »
+const iss = createIss(document.querySelector('#mon-conteneur'), {
+  onBack: () => { location.hash = '#/namib'; },   // facultatif : bouton « ← Retour »
+  onFinish: (state) => { /* jackpot : les cinq machines sont réussies */ },
+  backLabel: '← Camp du Namib',                     // facultatif
 });
 
-moon.show(); // affiche le niveau et charge la 3D
-moon.hide(); // le masque, arrête le rendu et libère WebGL
+iss.show(); // affiche le niveau et charge la 3D
+iss.hide(); // le masque, arrête le rendu et libère WebGL
 ```
 
-- `createMoon(parent, options)` ajoute une `<section class="camp moon">` dans `parent`, masquée au départ. Elle occupe tout l’écran (`position: fixed; inset: 0`).
-- Sans `onBack`, le bouton de retour n’est pas affiché.
-- `onFinish` est appelé après le décollage du module. L’écran de fin propose ensuite de recommencer.
-- Avec un routeur par hash, appelez `show()` en entrant sur la route (par exemple `#/lune`) et `hide()` en la quittant. `show()` peut être rappelé sans risque.
-- Le CSS ne modifie pas `body` ni le reste du site hôte. Les variables de couleur sont déclarées sur `.camp`. Si le site garde aussi le niveau Namib, `base.css` est une copie de son `camp.css` : un seul des deux suffit.
+- `createIss` ajoute une `<section class="camp iss">` masquée dans `parent`, en plein écran (`position: fixed; inset: 0`).
+- Le CSS ne touche ni `body` ni le reste du site. `base.css` est la même base que les niveaux Namib et Lune : une seule copie suffit.
+- L’URL de l’API est relative (`api/cards.php`) : servez le niveau depuis le dossier qui contient `api/`, ou changez `endpoint` dans `aiCards.js`.
 
-## Contrat avec l’ISS et le Namib
+## Contrat avec le Namib et la Lune
 
 Les trois niveaux partagent le `localStorage` du même navigateur.
 
-- **État partagé** `mission-namib:state` (JSON) : la Lune le **lit seulement**, elle ne l’écrit jamais.
-  - `lunarProtocol` : écrit par le niveau ISS. Une chaîne (`'balise-auto'`) ou un objet `{ id, at }` (`at` en millisecondes). Ids valides : `double-canal`, `relais-orbital`, `balise-auto` (voir `protocols` dans `moon.json`).
-  - `radioTest === 'received'` et l’entrée de journal `{ id: 'radio-test', at }` : écrits par le niveau Namib. Le bilan affiche « Camp du Namib non joué » s’ils manquent.
-- **Ordre de priorité du protocole** : option `protocol` du site, puis `lunarProtocol`, puis `?protocole=` dans l’adresse, sinon `double-canal`, affiché comme « protocole par défaut, étape ISS non jouée ». Le niveau ISS n’a donc qu’à écrire `lunarProtocol`.
-- **Progression de la Lune** : clé à part `mission-namib:lune`. « ↺ Recommencer » (deux appuis) ou l’écran de fin efface seulement cette clé et garde la même graine.
-
-## Activités
-
-| Activité | Geste dans la scène |
-| --- | --- |
-| Gonfler la combinaison | Maintenir la valve, relâcher dans la zone verte (28,5 à 31 kPa), puis trouver le joint qui fuit (une partie sur deux). |
-| Orienter le panneau solaire | Glisser pour tourner le panneau face au Soleil rasant, puis le verrouiller au-dessus de 95 %. |
-| Colmater la fuite de l’habitat | Promener le détecteur « froid / tiède / chaud / brûlant » sur la coque, puis toucher la fuite. |
-| Réparer la serre | Une micrométéorite perce le dôme (parfois deux à la suite) : toucher le point qui souffle et givre, puis maintenir la rustine jusqu’à ce que la résine prenne, avant que les plantes ne manquent d’air. |
-| Pointer l’antenne vers la Terre | Glisser pour viser la Terre, verrouiller, envoyer un message et attendre l’écho de 2,6 s sans renvoyer. |
-| Trier les échantillons | Glisser chaque roche vers le bac sombre (basalte) ou clair (anorthosite). Le rover va la chercher en contournant l’habitat et les bacs, puis la dépose. |
-| Vérification du protocole ISS | Selon le protocole : deux canaux à tester (`double-canal`), envoi pendant le passage du satellite relais (`relais-orbital`) ou balise qui émet seule, radio coupée (`balise-auto`). |
-| Décollage | Disponible quand tout est fait : compte à rebours, poussière soulevée, puis bilan Namib → ISS → Lune. |
+- **Lu** dans `mission-namib:state` : `radioTest === 'received'` (ou l’entrée de journal `radio-test`), écrit par le Namib. Affiché à la table du protocole et utilisé par les cotes.
+- **Écrit** dans `mission-namib:state` : `lunarProtocol = { id, at }` quand le joueur confirme sa mise à la table du protocole. Ids : `double-canal`, `relais-orbital`, `balise-auto`, exactement ceux de `moon.json`. Les autres clés de l’objet sont conservées.
+- **Progression de l’ISS** : clé à part `mission-namib:iss`. « ↺ Recommencer » (deux appuis) n’efface que celle-ci. Son coupé : `mission-namib:iss-son`.
 
 ## Contrats à respecter
 
-- **Accessibilité** : chaque action de la scène 3D a un équivalent dans le DOM (bulles focusables, panneau « ⌨ » avec les commandes clavier, régions `role="status"`). Ne remplacez pas ces boutons par des clics uniquement sur le canvas.
-- **Sans WebGL** : si la 3D échoue, le niveau reste jouable dans le panneau, avec un bouton « Réessayer ».
-- **Mouvement réduit** : `prefers-reduced-motion` coupe les animations de caméra, du rover et des comptes à rebours.
-- **Aléatoire rejouable** : valeurs des mini-jeux et décor tirés avec la graine de la partie, toujours cohérents avec les seuils affichés. Une partie sauvegardée garde sa graine.
-- **Responsive** : le cadrage de la caméra et l’en-tête s’adaptent au téléphone, à la tablette et au paysage bas.
-- **Échelle** : « Représentation hors échelle » reste affiché dans la page.
-- **Réseau** : aucun appel externe.
-- **Poids** : environ 550 Ko de modèles. Allégez un modèle avant d’en ajouter un.
+- **Pas d’argent réel** : jetons sans valeur, rien à acheter ; si le joueur tombe à 0, la banque lui en redonne 3. La roulette affiche les probabilités et l’avantage de la banque.
+- **Accessibilité** : chaque action est un vrai bouton du panneau, utilisable au clavier ; les résultats passent par des régions `role="status"`. La ligne des rouleaux défile aussi en texte.
+- **Sans WebGL** : le niveau reste jouable dans le panneau, avec « Réessayer ».
+- **Mouvement réduit** : `prefers-reduced-motion` coupe les animations de caméra, la pluie de jetons et le mode apesanteur.
+- **Responsive** : en portrait, la caméra élargit son champ au lieu de sortir du module ; l’en-tête se compacte.
+- **Échelle** : « Représentation hors échelle » reste affiché.
+
+## Easter eggs
+
+- Code Konami (↑ ↑ ↓ ↓ ← → ← → B A) : gravité zéro pour toute l’interface.
+- `?seed=777` : salle dorée et 7️⃣7️⃣7️⃣.
+- Dé flottant 🎲 : un vrai fait sur l’ISS à chaque clic.
+- Avatar du jeton : toucher le badge des jetons (fusée, Terre, Lune…).
+- Toute adresse inconnue : page 404 « Zéro vert ».
 
 ## Crédits et licences
 
-Voir `Assets/CREDITS.md`. Les modèles en CC BY (Terre, astronaute, Soleil, antenne, fusée, rochers) doivent garder leur crédit visible dans la page (bloc « Crédits et sources » du niveau). Les licences de l’antenne, de la fusée et des deux rochers sont à confirmer avant une publication.
+Voir `Assets/CREDITS.md`. Les modèles en CC BY (Terre, astronaute) gardent leur crédit visible dans la page (bloc « Crédits et sources »). Les incidents citent leur source (NASA, ESA, Space.com) sous chaque explication.
