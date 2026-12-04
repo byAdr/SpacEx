@@ -167,7 +167,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     ['station', { model: station, scale: station.scale.x, size: 4.6, yaw: 0, site: 'analysis' }],
     ['moon', { model: moon, scale: moon.scale.x, size: 5.1, yaw: -0.55, site: 'lunar-base' }],
   ]);
-  let visibleIds = ['earth', 'moon'];
+  let visibleIds = ['earth', 'station', 'moon'];
   let onwardIds = [];
   let targetId = 'earth';
 
@@ -247,10 +247,11 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
       const distance = dual && id === 'moon' ? 67 : 60;
       const depth = distance + (orbitDepth - distance) * approach;
       const viewHeight = depth * 2 * fovSlope;
-      const offset = dual ? (id === 'earth' ? -0.08 : 0.14) : 0;
+      const offset = dual ? ({ earth: -0.27, station: 0, moon: 0.27 })[id] : 0;
       const x = onwardIndex === -1 ? offset + (0.075 - offset) * approach
         : onwardIds.length === 2 && onwardIndex === 0 ? -0.32 : 0.34;
-      const y = onwardIndex === -1 ? 0.15 - 0.035 * approach : 0.34;
+      const initialY = dual && id === 'station' ? 0.23 : 0.15;
+      const y = onwardIndex === -1 ? initialY + (0.115 - initialY) * approach : 0.34;
       model.position.set(
         viewHeight * camera.aspect * x,
         viewHeight * y,
@@ -413,7 +414,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   resize.observe(viewport);
   document.addEventListener('visibilitychange', resetFrame, { signal });
   reducedMotion.addEventListener('change', resetFrame, { signal });
-  aimAt(['earth', 'moon']);
+  aimAt(['earth', 'station', 'moon']);
 
   fetchModel(spaceshipUrl, signal).then((data) => {
     if (signal.aborted) return;
