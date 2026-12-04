@@ -39,8 +39,14 @@
 .mascot-toggle:hover img { filter: drop-shadow(0 0 0.45rem #65caff70); }
 
 .mascot-bubble {
+  display: flex;
+  flex-direction: column;
   width: min(21rem, calc(100vw - 2 * var(--mascot-edge) - var(--mascot-width) - var(--mascot-gap)));
   max-height: calc(100dvh - 1.5rem);
+  animation: mascot-receive 250ms ease-out both;
+}
+
+.mascot-dialogue {
   overflow: auto;
   padding: 0.3rem 0.9rem 0.8rem;
   border: 1px solid #5698b7;
@@ -49,7 +55,6 @@
     repeating-linear-gradient(0deg, #72cced0b 0 1px, transparent 1px 5px),
     linear-gradient(137deg, #142d45, #0d1b32 80%);
   box-shadow: 0 0 1.25rem #60ccff35, inset 0 0 1rem #75d8fd12;
-  animation: mascot-receive 250ms ease-out both;
 }
 
 .mascot-heading, .mascot-preferences {
@@ -60,9 +65,12 @@
   column-gap: 0.6rem;
 }
 
+.mascot-heading { column-gap: 0.25rem; padding-inline-end: 44px; }
+
 .mascot-heading p {
   margin: 0;
   color: var(--mascot-accent);
+  font-size: 0.92em;
   font-weight: 750;
 }
 
@@ -92,9 +100,13 @@
 
 .mascot-action:hover { background: #2e5672; }
 
-.mascot-settings { position: relative; z-index: 1; }
+.mascot-settings { position: relative; z-index: 1; flex: none; }
+.mascot-settings[open] { padding-bottom: 0.5rem; }
 
 .mascot-settings summary {
+  position: absolute;
+  top: calc(100% + 0.3rem + 1px);
+  right: calc(0.9rem + 1px);
   display: grid;
   width: 44px;
   height: 44px;
@@ -109,12 +121,8 @@
 .mascot-settings summary:hover, .mascot-settings[open] summary { color: var(--mascot-accent); }
 
 .mascot-preferences {
-  position: absolute;
-  top: 100%;
-  bottom: auto;
-  right: 0;
-  left: auto;
-  width: 14rem;
+  width: min(14rem, 100%);
+  margin-left: auto;
   padding: 0.35rem 0.65rem;
   border: 1px solid #5698b7;
   border-radius: 0.5rem;
@@ -143,7 +151,8 @@
 
 @media (max-width: 38rem) and (min-height: 31rem) {
   .mascot { bottom: max(3.75rem, calc(env(safe-area-inset-bottom) + 3.25rem)); }
-  .mascot-bubble { max-height: 38dvh; }
+  .mascot-bubble { max-height: calc(100dvh - 4.5rem); }
+  .mascot-dialogue { max-height: 38dvh; }
 
   .exploration:has([data-retry]:not([hidden])) .mascot {
     top: max(0.75rem, env(safe-area-inset-top));
@@ -151,14 +160,9 @@
     align-items: flex-start;
   }
 
-  .exploration:has([data-retry]:not([hidden])) .mascot-preferences {
-    top: 100%;
-    bottom: auto;
-  }
+  .exploration:has([data-retry]:not([hidden])) .mascot-bubble { max-height: 53dvh; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mascot-bubble { animation: none; }
 }
-
-.mascot-heading__actions { display: flex; align-items: center; gap: 0.3rem; }

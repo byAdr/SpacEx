@@ -26,7 +26,7 @@ it('charge et centre les modèles de la Terre, de la Lune et du vaisseau', async
   }
 
   const sites = earthSites(fittedEarth);
-  expect(sites.map(({ id }) => id)).toEqual(['namib', 'chartres']);
+  expect(sites.map(({ id }) => id)).toEqual(['namib', 'chartres', 'namibia']);
   const ray = new Raycaster();
   for (const { position } of sites) {
     const outward = fittedEarth.localToWorld(position.clone()).normalize();
@@ -35,11 +35,13 @@ it('charge et centre les modèles de la Terre, de la Lune et du vaisseau', async
   }
   fittedEarth.rotation.set(-0.15, -1.4, -0.07);
   fittedEarth.updateMatrixWorld(true);
-  const [namib, chartres] = sites.map(({ position }) => fittedEarth.localToWorld(position.clone()));
+  const [namib, chartres, namibia] = sites.map(({ position }) => fittedEarth.localToWorld(position.clone()));
   expect(namib.y).toBeLessThan(0);
   expect(chartres.y).toBeGreaterThan(0);
   expect(namib.z).toBeGreaterThan(0.25);
   expect(chartres.z).toBeGreaterThan(0.25);
+  expect(namibia.y).toBeLessThan(0);
+  expect(namibia.z).toBeGreaterThan(0.25);
 });
 
 it('garde une destination accessible depuis chaque orbite', () => {

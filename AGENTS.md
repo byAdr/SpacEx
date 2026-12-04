@@ -55,7 +55,7 @@ Privilégier des modules lisibles et des noms stables en anglais pour le code, e
 
 ### Contrat de mission
 
-- Utiliser `#/espace` pour l’orbite terrestre. Les autres vues utilisent `#/exploration`, `#/camp`, `#/cockpit`, `#/qg`, `#/iss`, `#/lune` et `#/equipement`. Tant que la vue du camp est en préparation, `#/camp` redirige les anciens liens orbitaux vers `#/espace`.
+- Utiliser `#/espace` pour l’orbite terrestre et `#/camp` pour le niveau du Namib. Les autres vues utilisent `#/exploration`, `#/cockpit`, `#/qg`, `#/iss`, `#/lune` et `#/equipement`. Le lien `/namib/` redirige vers `#/camp`.
 - Le store contient la version de sauvegarde, l’étape, la durée de sortie, les vérifications et tâches, la position, le dernier signal, l’état du contrôle de contact, les alertes, le journal et le protocole lunaire. Les préférences sont dans une clé séparée. Exposer des actions ciblées pour modifier l’état. Le journal et la mascotte consomment les mêmes événements.
 - Utiliser des identifiants stables pour les lieux, événements et incidents. Une mise à jour répétée ne doit pas créer plusieurs alertes ou occurrences identiques. Chaque occurrence d’une tâche récurrente a sa propre échéance et son état.
 - La météo, les positions simulées et les événements de la mission ont des sources et horodatages distincts. « Recommencer la mission » nettoie l’état de mission, arrête les intervalles et requêtes en cours et conserve les préférences.

@@ -28,12 +28,14 @@ export function mount(root) {
   ]));
   const pointNav = root.querySelector('[data-mission-points]');
   const points = new Map([...pointNav.querySelectorAll('.mission-point')].map((point) => [point.dataset.point, point]));
-  const chartres = points.get('chartres');
-  const relic = root.querySelector('[data-relic]');
-  const relicPhoto = relic.querySelector('img');
+  const relics = new Map([...root.querySelectorAll('[data-relic]')].map((dialog) => [dialog.dataset.relic, dialog]));
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let controller;
   let orbit;
+
+  function closeRelics() {
+    for (const relic of relics.values()) relic.close();
+  }
 
   function showDestinations(bodies) {
     for (const [id, link] of targets) link.hidden = !bodies.includes(id);
@@ -50,15 +52,9 @@ export function mount(root) {
 
   function showRoute(event) {
     const hash = window.location.hash;
-    if (event && !hash) {
-      controller?.abort();
-      window.location.reload();
-      return;
-    }
-    const defaultToEarth = !hash || hash === '#/camp';
-    if (defaultToEarth) window.history.replaceState(window.history.state, '', earthOrbitRoute);
-    const details = destinations.get(defaultToEarth ? earthOrbitRoute : hash);
-    relic.close();
+    if (!hash) window.history.replaceState(window.history.state, '', earthOrbitRoute);
+    const details = destinations.get(hash || earthOrbitRoute);
+    closeRelics();
     pointNav.hidden = true;
     destinationNav.hidden = true;
 
@@ -82,7 +78,7 @@ export function mount(root) {
     }
 
     destination.textContent = `En route vers ${details.heading}.`;
-    const immediate = reducedMotion.matches || !event || defaultToEarth;
+    const immediate = reducedMotion.matches || !event;
     if (!immediate) reportActivity(root, 'orbit-travel');
     orbit.navigate(details.model, orbitDestinations.get(details.model), immediate, revealOrbit);
   }
@@ -102,7 +98,8 @@ export function mount(root) {
       const point = points.get(id);
       placeControl(point, x, y);
       point.toggleAttribute('data-behind', !visible);
-      if (point === chartres && relic.open) {
+      const relic = relics.get(id);
+      if (relic?.open) {
         placeControl(relic, x, y);
         relic.toggleAttribute('data-behind', !visible);
       }
@@ -151,32 +148,56 @@ export function mount(root) {
   for (const link of pointNav.querySelectorAll('a')) {
     link.addEventListener('click', async (event) => {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (link.hash === '#/camp') return;
       event.preventDefault();
       await showLitha(root);
       window.location.assign(link.href);
     });
   }
-  function showRelicSignal() { relic.dataset.ready = ''; }
+  for (const [site, relic] of relics) {
+    const point = points.get(site);
+    const photo = relic.querySelector('img');
+    const showSignal = () => { relic.dataset.ready = ''; };
 
-  relicPhoto.addEventListener('load', showRelicSignal);
-  relicPhoto.addEventListener('error', showRelicSignal);
-  relic.addEventListener('animationend', ({ target, animationName }) => {
-    if (target !== relic || (animationName !== 'relic-power-off' && animationName !== 'relic-fade')) return;
-    relic.close();
-    if (relicPhoto.naturalWidth) reportActivity(root, 'transmission-received');
-  });
-  chartres.addEventListener('click', () => {
-    const { x, y, width, height } = chartres.getBoundingClientRect();
-    placeControl(relic, x + width / 2, y + height / 2);
-    relic.removeAttribute('data-behind');
-    if (relicPhoto.complete) showRelicSignal();
-    relic.showModal();
-  });
-  window.addEventListener('hashchange', showRoute);
+    photo.addEventListener('load', showSignal);
+    photo.addEventListener('error', showSignal);
+    relic.addEventListener('animationend', ({ target, animationName }) => {
+      if (target !== relic || (animationName !== 'relic-power-off' && animationName !== 'relic-fade')) return;
+      relic.close();
+      if (photo.naturalWidth) reportActivity(root, 'transmission-received', { site });
+    });
+    point.addEventListener('click', () => {
+      const { x, y, width, height } = point.getBoundingClientRect();
+      placeControl(relic, x + width / 2, y + height / 2);
+      relic.removeAttribute('data-behind');
+      if (photo.complete) showSignal();
+      relic.showModal();
+    });
+  }
+
+  function show(event) {
+    root.hidden = false;
+    if (controller) showRoute(event);
+    else {
+      showRoute();
+      load();
+    }
+  }
+
+  function hide() {
+    root.hidden = true;
+    controller?.abort();
+    controller = undefined;
+    orbit = null;
+    closeRelics();
+    delete root.dataset.flight;
+    delete root.dataset.rendered;
+    viewport.style.removeProperty('--warp-level');
+  }
+
   retry.addEventListener('click', load);
   window.addEventListener('pagehide', (event) => {
-    if (!event.persisted) controller?.abort();
+    if (!event.persisted) hide();
   });
-  showRoute();
-  load();
+  return { show, hide };
 }

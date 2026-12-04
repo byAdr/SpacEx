@@ -16,6 +16,7 @@ export function mountMascot(root, actions = {}) {
   const announcement = root.querySelector('[data-mascot-announcement]');
   const shown = new Set();
   let current = mascotMessage({ type: 'exploration-ready' });
+  let presented;
   let active = false;
   let saved;
 
@@ -34,6 +35,7 @@ export function mountMascot(root, actions = {}) {
     const restoreFocus = !open && panel.contains(document.activeElement);
     toggle.setAttribute('aria-expanded', String(open));
     panel.hidden = !open;
+    root.toggleAttribute('data-mascot-guidance', open && current.guidance === true);
     if (!open) announcement.textContent = '';
     if (restoreFocus) toggle.focus({ preventScroll: true });
   }
@@ -45,25 +47,28 @@ export function mountMascot(root, actions = {}) {
   }
 
   function present() {
+    if (!active || presented === current || root.closest('[inert]')) return;
+    presented = current;
     const pose = new URL(`robot-${current.pose}.webp`, artwork).href;
     if (avatar.src !== pose) avatar.src = pose;
     text.textContent = current.text;
     action.hidden = !actions[current.action?.id];
     action.textContent = current.action?.label ?? '';
 
-    const announce = shouldAnnounce(current, preferences, shown.has(current));
+    const key = current.id ?? current;
+    const announce = shouldAnnounce(current, preferences, shown.has(key));
     setOpen(announce);
     if (announce) {
-      shown.add(current);
+      shown.add(key);
       announcement.textContent = `Compagnon de mission. ${current.text}`;
     }
   }
 
   document.addEventListener(missionActivity, ({ detail }) => {
     const next = mascotMessage(detail ?? {});
-    if (!next || next === current) return;
+    if (!next || next === current || (next.id && next.id === current.id)) return;
     current = next;
-    if (active) present();
+    present();
   });
   toggle.addEventListener('click', () => setMinimized(!panel.hidden));
   reduce.addEventListener('click', () => setMinimized(true));

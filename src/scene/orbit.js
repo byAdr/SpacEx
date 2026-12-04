@@ -61,6 +61,7 @@ export function earthSites(earth) {
   const locations = [
     ['namib', -24.48685, 15.79614, -31.3],
     ['chartres', 48.44750, 1.48722, -13, -3.2],
+    ['namibia', -17.50467, 24.27574, -30],
   ];
   const ray = new Raycaster();
   earth.updateMatrixWorld(true);

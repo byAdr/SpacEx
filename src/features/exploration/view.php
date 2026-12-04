@@ -1,3 +1,9 @@
+<?php
+$relics = [
+    'chartres' => ['Chartres', 'chartres-relic.jpg', 'Photo de l’équipe Mission SpacEx', 1080, 1440],
+    'namibia' => ['Namibie', 'LeM.jpg', 'Photo de la transmission de Namibie', 604, 453],
+];
+?>
 <section class="exploration" data-exploration aria-label="Exploration spatiale">
     <h1 class="visually-hidden" tabindex="-1">Mission SpacEx</h1>
     <div class="space" data-viewport aria-hidden="true">
@@ -14,8 +20,10 @@
         <a class="space-target" href="#/lune" aria-label="Lune — Base lunaire"><span>Lune</span></a>
     </nav>
     <nav class="mission-points" aria-label="Points de mission" data-mission-points hidden>
-        <a class="mission-point" href="<?= $escape($base . '/namib/') ?>" data-body="earth" data-point="namib"><span>Désert du Namib</span></a>
-        <button class="mission-point" type="button" data-body="earth" data-point="chartres"><span>Chartres</span></button>
+        <a class="mission-point" href="#/camp" data-body="earth" data-point="namib"><span>Désert du Namib</span></a>
+        <?php foreach ($relics as $id => [$place]): ?>
+            <button class="mission-point" type="button" data-body="earth" data-point="<?= $escape($id) ?>" data-relic-point><span><?= $escape($place) ?></span></button>
+        <?php endforeach; ?>
         <a class="mission-point" href="<?= $escape($base . '/iss/') ?>" data-body="station" data-point="analysis"><span>Poste d’analyse</span></a>
         <a class="mission-point" href="<?= $escape($base . '/lune/') ?>" data-body="moon" data-point="lunar-base"><span>Base lunaire</span></a>
     </nav>
@@ -28,10 +36,12 @@
     </footer>
     <?php require __DIR__ . '/../mascot/view.php'; ?>
     <p class="visually-hidden" data-destination aria-live="polite"></p>
-    <dialog class="relic-transmission" aria-label="Transmission holographique de Chartres" data-relic>
-        <div class="relic-beam" aria-hidden="true"></div>
-        <div class="relic-signal">
-            <img src="<?= $escape($base . '/media/chartres-relic.jpg') ?>" alt="Photo de l’équipe Mission SpacEx" width="1080" height="1440" loading="lazy">
-        </div>
-    </dialog>
+    <?php foreach ($relics as $id => [$place, $photo, $description, $width, $height]): ?>
+        <dialog class="relic-transmission" aria-label="Transmission holographique de <?= $escape($place) ?>" data-relic="<?= $escape($id) ?>">
+            <div class="relic-beam" aria-hidden="true"></div>
+            <div class="relic-signal">
+                <img src="<?= $escape($base . '/media/' . $photo) ?>" alt="<?= $escape($description) ?>" width="<?= $width ?>" height="<?= $height ?>" loading="lazy">
+            </div>
+        </dialog>
+    <?php endforeach; ?>
 </section>

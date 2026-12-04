@@ -20,6 +20,8 @@ Le briefing de `Maxime-Dev` s’affiche à chaque ouverture de l’adresse `/` e
 
 Le chargement Litha Espresso de `evandev` s’affiche au clic sur « Lancer la mission » puis à l’ouverture du Namib, du poste d’analyse de l’ISS ou de la base lunaire. Le café se termine par une dissipation en fumée. Les sauts orbitaux et la transmission de Chartres s’affichent directement.
 
+Le module autonome `packages/litha-loader/animate.js` expose `start(element, { signal })`. Le contrôleur retourné accepte `setProgress(pourcentage)` quand le travail est mesurable et `stop()` à sa fin. Le camp fournit la part des modèles traités. Sans valeur de progression, le café attend la fin de l’opération en mode indéterminé.
+
 Les destinations et les points de mission sont accessibles au clavier et aux lecteurs d’écran.
 
 | Chemin | Responsabilité |
@@ -30,13 +32,15 @@ Les destinations et les points de mission sont accessibles au clavier et aux lec
 | `src/features/litha-loader/`, `packages/litha-loader/` | Écran Litha, animation et ressources fournies dans `evandev`. |
 | `src/features/exploration/view.php` | Afficher les destinations, les points de mission, le lien GitHub et la relance en cas d’erreur. |
 | `src/features/exploration/index.js` | Charger le moteur à la demande, synchroniser les liens et ouvrir les missions et la transmission. |
-| `public/namib/`, `public/iss/`, `public/lune/` | Pages blanches accessibles depuis les points de mission. |
+| `src/features/camp/`, `src/scene/camp.js`, `src/scene/campLife.js` | Niveau du désert du Namib repris de `BilalDev`, mini-jeux et diorama 3D. |
+| `src/data/camp.json`, `src/mission/store.js`, `src/mission/departure.js` | Données, sauvegarde et règles de départ du camp. |
+| `public/namib/`, `public/iss/`, `public/lune/` | Redirection vers le camp et pages blanches de l’ISS et de la Lune. |
 | `src/features/exploration/view.css` | Dessiner le fond spatial et le voile d’hyperespace. |
 | `src/features/mascot/`, `src/mission/activity.js` | Afficher le compagnon et relier ses réactions aux événements du parcours. |
 | `src/scene/orbit.js` | Charger les modèles et animer le vaisseau, les étoiles en profondeur et l’approche. |
 | `src/scene/orbit.test.js` | Vérifier les modèles, l’ordre des destinations et les phases du vol. |
 | `Assets/earth.glb`, `Assets/moon.fbx`, `Assets/spaceship.obj` | Modèles low poly copiés par Vite grâce aux imports `?url`. |
-| `public/media/chartres-relic.jpg` | Copie web de la photo d’équipe `EasterEgg/Team.jpg`, projetée en hologramme à Chartres. |
+| `public/media/chartres-relic.jpg`, `public/media/LeM.jpg` | Photos de `EasterEgg/` projetées en hologramme à Chartres et en Namibie. |
 
 ### Contrats à préserver
 
@@ -44,21 +48,29 @@ Les destinations et les points de mission sont accessibles au clavier et aux lec
 - Quand une destination visible est choisie, la caméra s’aligne depuis la vue courante. Les traînées suivent cet axe jusqu’au freinage, puis la caméra reprend le cadrage d’orbite.
 - `prefers-reduced-motion` rend les arrivées immédiates et garde le vaisseau, les étoiles et les astres immobiles. Le moteur met son rendu en pause quand l’onglet est masqué.
 - La vue propose « Réessayer » si WebGL ou un modèle échoue. L’annulation arrête les téléchargements et libère le moteur, le contexte et les modèles.
-- Les liens directs `#/espace`, `#/iss` et `#/lune` ouvrent les vues orbitales. Les anciens liens orbitaux `#/camp` redirigent vers `#/espace`. En cas d’échec de la 3D, les destinations et les points de mission restent utilisables.
+- Les liens directs `#/espace`, `#/iss` et `#/lune` ouvrent les vues orbitales. `#/camp` ouvre le camp du Namib. En cas d’échec de la 3D, les commandes HTML restent utilisables.
 - Le chargeur bloque les commandes pendant le café puis libère la vue après le fondu. En mode mouvement réduit, le fondu reste court et la fumée est masquée.
 - Conserver les modèles fournis dans `Assets/`. Régler la taille, l’orientation et l’éclairage dans le moteur. Ajouter les effets décoratifs dans le CSS.
 
 Le modèle de la Terre est fourni par Konstantin Keller sous licence CC BY 4.0. Il est cadré, mis à l’échelle et éclairé par le moteur. Les tailles, le relief et les distances sont stylisés. [Low Poly Earth](https://sketchfab.com/3d-models/low-poly-earth-c99483d5e2a94ca8b4f3579145584beb), [licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-Sur la Terre stylisée, le repère du Namib indique le camp de Sesriem et celui de Chartres indique la cathédrale. La rotation de la Terre garde ces deux repères dans le secteur observé. [Namibia Wildlife Resorts, fiche de Sesriem](https://www.nwr.com.na/icheephu/2024/07/NWR-Fact-Sheets-2024.pdf#page=16), [UNESCO, cathédrale de Chartres](https://whc.unesco.org/fr/list/081/cartes/)
+Sur la Terre stylisée, le repère du Namib indique le camp de Sesriem, celui de Chartres la cathédrale et celui de Namibie les environs de Katima Mulilo. [Namibia Wildlife Resorts, fiche de Sesriem](https://www.nwr.com.na/icheephu/2024/07/NWR-Fact-Sheets-2024.pdf#page=16), [UNESCO, cathédrale de Chartres](https://whc.unesco.org/fr/list/081/cartes/), [GeoNames, Katima Mulilo](https://www.geonames.org/877178/katima-mulilo.html)
 
 Le vaisseau `Lo_poly_Spaceship_01` est une création de Liz Reddington sous licence CC BY 3.0. Le moteur adapte son échelle, son orientation et ses couleurs. [Liz Reddington sur Poly Pizza](https://poly.pizza/u/Liz%20Reddington), [licence CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
 Le lien vers le dépôt utilise le pictogramme GitHub. [Octicons de GitHub](https://github.com/primer/octicons/blob/main/icons/mark-github-24.svg)
 
+## Niveau du désert du Namib
+
+Depuis l’orbite terrestre, choisissez « Désert du Namib ». Le café accompagne le chargement effectif du camp et se dissipe quand la scène est prête ou que les commandes de secours sont disponibles. La météo se charge en parallèle. Huit activités préparent le raid de quatre jours. Le bouton « Retour en orbite » libère la scène et conserve la préparation. Après le départ du rover, le niveau confirme la fin de la préparation.
+
+Pour rejouer les mêmes valeurs, utilisez `/?seed=1234#/camp`. Les commandes de préparation restent disponibles si WebGL ou la météo échoue. Le diorama repose sur les modèles crédités dans `Assets/CREDITS.md` et sur des formes simples pour le rover, le téléphone et la trousse de secours.
+
 ## Compagnon de mission
 
 Le compagnon réagit à l’arrivée en orbite, à l’indisponibilité de la 3D et à la réception de la transmission de Chartres. Ses raccourcis réutilisent les commandes de mission et de relance. La réduction, le silence et la fréquence sont mémorisés dans le navigateur. [Défi CESI Arras](https://www.nuitdelinfo.com/defis/01a21535-bf5f-7f01-a633-6e0c4f96e38a)
+
+Dans le Namib, le compagnon propose la prochaine activité et affiche les consignes dans sa propre bulle, à côté des commandes du jeu. Les consignes restent affichées avec les commandes quand le compagnon est réduit ou silencieux.
 
 Pour ajouter une réaction, émettez un événement métier depuis la vue qui connaît le résultat avec `reportActivity(root, type, contexte)`, puis ajoutez une entrée dans `src/features/mascot/messages.js`. Le catalogue associe à chaque situation un texte, une pose, la fréquence minimale et, si nécessaire, un identifiant d’action. Les actions de l’exploration sont raccordées dans `src/main.js`.
 

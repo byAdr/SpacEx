@@ -5,28 +5,28 @@
         </button>
     </div>
     <div class="mascot-bubble" id="mascot-panel" data-mascot-panel hidden>
-        <div class="mascot-heading">
-            <p>Compagnon</p>
-            <div class="mascot-heading__actions">
-                <details class="mascot-settings">
-                    <summary aria-label="Réglages du compagnon"><span aria-hidden="true">&#9881;</span></summary>
-                    <div class="mascot-preferences">
-                        <label>
-                            Fréquence
-                            <select data-mascot-frequency>
-                                <option value="discreet">Discrète</option>
-                                <option value="balanced" selected>Équilibrée</option>
-                                <option value="chatty">Bavarde</option>
-                            </select>
-                        </label>
-                        <label><input type="checkbox" data-mascot-mute> Silence</label>
-                    </div>
-                </details>
+        <details class="mascot-settings">
+            <summary aria-label="Réglages du compagnon"><span aria-hidden="true">&#9881;</span></summary>
+            <div class="mascot-preferences">
+                <label>
+                    Fréquence
+                    <select data-mascot-frequency>
+                        <option value="discreet">Discrète</option>
+                        <option value="balanced" selected>Équilibrée</option>
+                        <option value="chatty">Bavarde</option>
+                    </select>
+                </label>
+                <label><input type="checkbox" data-mascot-mute> Silence</label>
+            </div>
+        </details>
+        <div class="mascot-dialogue">
+            <div class="mascot-heading">
+                <p>Compagnon</p>
                 <button type="button" data-mascot-reduce aria-label="Réduire le compagnon">Réduire</button>
             </div>
+            <p class="mascot-message" data-mascot-text></p>
+            <button class="mascot-action" type="button" data-mascot-action hidden></button>
         </div>
-        <p class="mascot-message" data-mascot-text></p>
-        <button class="mascot-action" type="button" data-mascot-action hidden></button>
     </div>
     <span class="visually-hidden" role="status" data-mascot-announcement></span>
 </aside>

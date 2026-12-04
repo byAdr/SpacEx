@@ -35,6 +35,10 @@ const messages = new Map([
     pose: 'dab', frequency: 'balanced',
     text: 'Signal décodé ! La photo que tu as reçue à Chartres est celle de notre équipage.',
   }],
+  ['transmission-received:namibia', {
+    pose: 'dab', frequency: 'balanced',
+    text: 'Signal décodé ! La Namibie nous a envoyé un autre souvenir.',
+  }],
 ]);
 
 const frequencyLevels = new Map([['discreet', 0], ['balanced', 1], ['chatty', 2]]);
@@ -47,7 +51,28 @@ export function mascotPreferences(saved) {
   };
 }
 
-export function mascotMessage({ type, body }) {
+export function mascotMessage({ type, body, site, next, activity, instruction, blocked }) {
+  if (type === 'camp-overview') return {
+    id: `${type}:${next ?? 'ready'}`,
+    pose: next ? 'bonjour' : 'dab',
+    frequency: 'balanced',
+    text: next ? `On prépare le raid ensemble. Prochaine étape : ${next}.` : 'Bravo, la préparation est terminée. Tu peux retourner en orbite.',
+    action: next ? { id: 'camp-guide', label: 'Démarrer la prochaine activité' } : undefined,
+  };
+  if (type === 'camp-guidance' && instruction) return {
+    id: `${type}:${activity}:${instruction}`,
+    pose: blocked ? 'reflexion' : 'idee',
+    frequency: blocked ? 'discreet' : 'balanced',
+    text: instruction,
+    guidance: true,
+  };
+  if (type === 'camp-completed') return {
+    id: `${type}:${activity}`,
+    pose: 'dab',
+    frequency: 'balanced',
+    text: next ? `Bien joué ! On passe à « ${next} ».` : 'Bien joué ! La préparation du raid est terminée.',
+  };
+  if (type === 'transmission-received' && site === 'namibia') return messages.get(`${type}:${site}`);
   const id = body ? `${type}:${body}` : type;
   return messages.get(id);
 }
