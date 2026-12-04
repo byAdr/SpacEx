@@ -44,9 +44,6 @@ export function mount(root) {
   ]));
   const pointNav = find('[data-mission-points]');
   const points = new Map([...pointNav.querySelectorAll('.mission-point')].map((point) => [point.dataset.point, point]));
-  const chartres = points.get('chartres');
-  const relic = find('[data-relic]');
-  const relicPhoto = relic.querySelector('img');
   const cockpit = find('[data-cockpit]');
   const cockpitViewport = find('[data-cockpit-viewport]');
   const cockpitTarget = find('[data-cockpit-target]');
@@ -268,7 +265,6 @@ export function mount(root) {
 
   function showRoute(event) {
     const target = destinations.get(window.location.hash);
-    if (relic.open) relic.close();
 
     if (target) {
       if (activeTarget === target || (flightTarget === target && event)) return;
@@ -321,14 +317,6 @@ export function mount(root) {
 
   for (const link of pointNav.querySelectorAll('a')) link.addEventListener('click', openMission);
   enterLink.addEventListener('click', openMission);
-  relicPhoto.addEventListener('load', () => { relic.dataset.ready = ''; });
-  chartres.addEventListener('click', () => {
-    const { x, y, width, height } = chartres.getBoundingClientRect();
-    relic.style.setProperty('--target-x', (x + width / 2) + 'px');
-    relic.style.setProperty('--target-y', (y + height / 2) + 'px');
-    if (relicPhoto.complete && relicPhoto.naturalWidth) relic.dataset.ready = '';
-    relic.showModal();
-  });
 
   landingButton.addEventListener('click', () => {
     const target = activeTarget;

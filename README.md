@@ -1,70 +1,109 @@
-# Mission SpacEx
+# Intégrer le chargement Litha Espresso à un autre site
 
-Exploration interactive pour la Nuit de l’Info 2026. Après le briefing de lancement, choisissez la Terre ou la Lune pour lancer un saut en hyperespace et explorer les points de mission depuis l’orbite. Depuis la Terre, le vol se poursuit vers l’ISS.
+Ces instructions permettent à une autre IA de reprendre l’animation de la cafetière à l’identique. Le composant repose sur du HTML, du CSS et un module JavaScript natif. Un site statique peut l’utiliser avec son serveur HTTP habituel.
 
-## Démarrer
+## 1. Copier les fichiers
 
-Utilisez Node.js 24 LTS et PHP 8.3 ou ultérieur.
+Copie le dossier `packages/litha-loader/` dans le répertoire des ressources du site cible. Conserve les noms et la structure des chemins.
 
-```sh
-npm ci
-npm run build
-php -S 127.0.0.1:8000 -t public
+```text
+litha-loader/
+├── animate.js
+├── loader.css
+└── assets/
+    ├── coffee-interior-supplied.png
+    ├── cup-litha-supplied.png
+    ├── cup-supplied-mask.svg
+    ├── cup-supplied-window-mask.svg
+    ├── machine-litha-cartoon-v2-optimized.webp
+    └── machine-litha-green.svg
 ```
 
-Ouvrez http://127.0.0.1:8000/. Sous PowerShell, utilisez `npm.cmd` si nécessaire. Pour reconstruire le front pendant que PHP tourne, lancez `npm run build:watch` dans un second terminal. En déploiement, servez `public/` avec PHP et incluez les fichiers produits par Vite.
+Les chemins des images et des masques sont relatifs à `loader.css`. Avec un outil de compilation, fais traiter ce CSS par la chaîne du site. Pour un site statique, sers le dossier entier et charge `loader.css` avec une balise `<link>`. Le modèle PHP du projet ne contient que du HTML. Il est donc possible d’en reprendre le balisage directement.
 
-## Périmètre et structure pour les assistants IA
+## 2. Ajouter le gabarit et charger le CSS
 
-Le briefing de `Maxime-Dev` s’affiche à la première visite et lors d’une actualisation (F5 ou Ctrl+F5). Le bouton « Lancer la mission » apparaît après dix secondes ou immédiatement au double-clic dans le générique. L’événement `missionspacex:launch` révèle la scène spatiale et démarre son chargement. Le lien `/?intro=1` permet aussi de rejouer le générique.
+Adapte les chemins ci-dessous au site cible. Place le gabarit comme frère du contenu à bloquer, par exemple juste après `<main>`. Le DOM du chargeur est cloné près du gabarit à chaque lancement.
 
-Le chargement Litha Espresso de `evandev` s’affiche au clic sur « Lancer la mission » puis à l’ouverture du Namib, du poste d’analyse de l’ISS ou de la base lunaire. Le café se termine par une dissipation en fumée. Les sauts orbitaux et la transmission de Chartres s’affichent directement.
+```html
+<!-- Dans <head> -->
+<link rel="stylesheet" href="./litha-loader/loader.css">
 
-Les destinations et les points de mission sont accessibles au clavier et aux lecteurs d’écran.
+<!-- Dans <body> -->
+<main id="content">
+  <!-- Contenu du site cible -->
+</main>
 
-| Chemin | Responsabilité |
-| --- | --- |
-| `public/index.php`, `app/assets.php`, `app/layout.php` | Servir le document PHP, lire le manifeste Vite et inclure la vue d’exploration. |
-| `src/main.js` | Monter l’intro, puis révéler et monter l’exploration au lancement. |
-| `src/features/intro/` | Balisage, styles et contrôleur du briefing de lancement. |
-| `src/features/litha-loader/`, `packages/litha-loader/` | Écran Litha, animation et ressources fournies dans `evandev`. |
-| `src/features/exploration/view.php` | Afficher les destinations, les points de mission, le lien GitHub et la relance en cas d’erreur. |
-| `src/features/exploration/index.js` | Charger le moteur à la demande, synchroniser les liens et ouvrir les missions et la transmission. |
-| `public/namib/`, `public/iss/`, `public/lune/` | Pages blanches accessibles depuis les points de mission. |
-| `src/features/exploration/view.css` | Dessiner le fond spatial et le voile d’hyperespace. |
-| `src/scene/orbit.js` | Charger les modèles et animer le vaisseau, les étoiles en profondeur et l’approche. |
-| `src/scene/orbit.test.js` | Vérifier les modèles, l’ordre des destinations et les phases du vol. |
-| `Assets/earth.glb`, `Assets/moon.fbx`, `Assets/spaceship.obj` | Modèles low poly copiés par Vite grâce aux imports `?url`. |
-| `public/media/chartres-relic.jpg` | Copie web de la photo d’équipe `EasterEgg/Team.jpg`, projetée en hologramme à Chartres. |
-
-### Contrats à préserver
-
-- `mountOrbit({ viewport, signal, onContextLost, onFrame, reducedMotion })` fournit `aimAt(ids)` pour cadrer les destinations et `navigate(id, onward, immediate, onDone)` pour effectuer le saut. `onward` indique les destinations cliquables depuis l’orbite. `onFrame` projette les destinations et les repères 3D sur leurs contrôles HTML.
-- Quand une destination visible est choisie, la caméra s’aligne depuis la vue courante. Les traînées suivent cet axe jusqu’au freinage, puis la caméra reprend le cadrage d’orbite.
-- `prefers-reduced-motion` rend les arrivées immédiates et garde le vaisseau, les étoiles et les astres immobiles. Le moteur met son rendu en pause quand l’onglet est masqué.
-- La vue propose « Réessayer » si WebGL ou un modèle échoue. L’annulation arrête les téléchargements et libère le moteur, le contexte et les modèles.
-- Les liens directs `#/camp`, `#/iss` et `#/lune` ouvrent les vues de mission. En cas d’échec de la 3D, les destinations et les points de mission restent utilisables.
-- Le chargeur bloque les commandes pendant le café puis libère la vue après le fondu. En mode mouvement réduit, le fondu reste court et la fumée est masquée.
-- Conserver les modèles fournis dans `Assets/`. Régler la taille, l’orientation et l’éclairage dans le moteur. Ajouter les effets décoratifs dans le CSS.
-
-Le modèle de la Terre est fourni par Konstantin Keller sous licence CC BY 4.0. Il est cadré, mis à l’échelle et éclairé par le moteur. Les tailles, le relief et les distances sont stylisés. [Low Poly Earth](https://sketchfab.com/3d-models/low-poly-earth-c99483d5e2a94ca8b4f3579145584beb), [licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-
-Sur la Terre stylisée, le repère du Namib indique le camp de Sesriem et celui de Chartres indique la cathédrale. La rotation de la Terre garde ces deux repères dans le secteur observé. [Namibia Wildlife Resorts, fiche de Sesriem](https://www.nwr.com.na/icheephu/2024/07/NWR-Fact-Sheets-2024.pdf#page=16), [UNESCO, cathédrale de Chartres](https://whc.unesco.org/fr/list/081/cartes/)
-
-Le vaisseau `Lo_poly_Spaceship_01` est une création de Liz Reddington sous licence CC BY 3.0. Le moteur adapte son échelle, son orientation et ses couleurs. [Liz Reddington sur Poly Pizza](https://poly.pizza/u/Liz%20Reddington), [licence CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
-
-Le lien vers le dépôt utilise le pictogramme GitHub. [Octicons de GitHub](https://github.com/primer/octicons/blob/main/icons/mark-github-24.svg)
-
-## Vérifier un changement
-
-```sh
-npm run lint
-npm test
-npm run build
-php -l public/index.php
-php -l app/assets.php
-php -l app/layout.php
-php -l src/features/exploration/view.php
+<template data-litha-template>
+  <div class="litha-loader" data-litha-loader role="status" aria-label="Chargement Litha Espresso">
+    <div class="machine" role="img" aria-label="Machine Litha préparant un café">
+      <div class="machine-image"></div>
+      <div class="stream stream-left"></div>
+      <div class="stream stream-right"></div>
+      <div class="cup">
+        <div class="coffee-window" aria-hidden="true">
+          <div class="coffee-image"></div>
+        </div>
+        <div class="cup-image"></div>
+      </div>
+    </div>
+  </div>
+</template>
 ```
 
-Dans le navigateur, vérifiez le choix initial entre la Terre et la Lune, les trois vues orbitales, les deux repères terrestres et le chargement de l’image de Chartres. Faites la recette à la souris, au clavier ou au toucher. Vérifiez le mouvement réduit et le parcours de secours sans WebGL.
+Les classes des jets, de la machine, du gobelet et du masque sont utilisées par le CSS et le module JavaScript. Conserve-les, ainsi que l’ordre du balisage. Le fichier source se trouve dans `src/features/litha-loader/view.php`.
+
+## 3. Déclencher le chargement
+
+Ajoute ce module au site, par exemple sous `loading.js`. Le chargeur rend le contenu temporairement inerte, joue le café, attend le fondu puis rétablit l’accès et le focus. Joue une seule animation à la fois et garde le gabarit accessible même si le contenu principal est démonté pendant une navigation.
+
+```js
+import { playLitha } from './litha-loader/animate.js';
+
+let currentLoading;
+
+export function showLitha() {
+  if (currentLoading) return currentLoading;
+  currentLoading = runLoading().finally(() => { currentLoading = undefined; });
+  return currentLoading;
+}
+
+async function runLoading() {
+  const template = document.querySelector('[data-litha-template]');
+  const content = document.querySelector('#content');
+  if (!template?.content.firstElementChild || !content) return;
+
+  const overlay = template.content.firstElementChild.cloneNode(true);
+  const focused = document.activeElement;
+  const wasInert = content.inert;
+  content.inert = true;
+  template.after(overlay);
+
+  try {
+    await playLitha(overlay);
+    overlay.dataset.exiting = '';
+    const fade = overlay.getAnimations().find(({ animationName }) =>
+      animationName === 'litha-veil-out'
+    );
+    await fade?.finished;
+  } catch {
+    // Une erreur d’animation ne doit pas bloquer le site.
+  } finally {
+    overlay.remove();
+    content.inert = wasInert;
+    if (!wasInert && focused instanceof HTMLElement && content.contains(focused)) {
+      focused.focus({ preventScroll: true });
+    }
+  }
+}
+```
+
+- **Au démarrage** : dans le module d’entrée, lance `showLitha()` pendant que la page ou son interface s’initialise.
+- **Avant un changement de page** : lors d’un clic normal sur un lien, empêche la navigation par défaut, attends `showLitha()` puis appelle `window.location.assign(lien.href)`. Laisse les clics modifiés ouvrir normalement un nouvel onglet. Dans une application avec un routeur, appelle sa méthode de navigation à la place.
+- **Pendant un travail asynchrone** : lance le chargement en parallèle de l’opération et gère séparément le résultat ou l’erreur de l’opération. Le gobelet indique la progression de l’animation, pas celle du réseau. L’API actuelle exporte `playLitha(root, { signal })` si le site a besoin de pouvoir l’annuler.
+
+Le module `src/features/litha-loader/index.js` montre l’adaptateur utilisé par ce dépôt. `src/main.js` montre comment lancer le café au démarrage.
+
+## 4. Vérifier l’intégration
+
+Sur le site cible, vérifie que les six ressources se chargent, que les deux jets tombent dans le gobelet, que les LED passent au vert pendant une seconde et que le fondu rend les commandes à la page. Contrôle le clavier, un écran étroit, le mode mouvement réduit et deux ouvertures successives. Si le thème possède des superpositions, ajuste le `z-index` de `.litha-loader` dans le CSS du site.

@@ -14,19 +14,16 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 <body>
     <main id="content">
         <?php if ($assets !== null): ?>
-            <?php require __DIR__ . '/../src/features/intro/view.php'; ?>
-            <div data-homepage hidden>
-                <?php require __DIR__ . '/../src/features/exploration/view.php'; ?>
-            </div>
-            <template data-litha-template>
-                <?php require __DIR__ . '/../src/features/litha-loader/view.php'; ?>
-            </template>
+            <?php require __DIR__ . '/../src/features/exploration/view.php'; ?>
         <?php else: ?>
             <h1>Mission SpacEx</h1>
             <p role="alert">Les fichiers du site sont indisponibles. Exécutez npm run build puis rechargez la page.</p>
         <?php endif; ?>
     </main>
     <?php if ($assets !== null): ?>
+        <template data-litha-template>
+            <?php require __DIR__ . '/../src/features/litha-loader/view.php'; ?>
+        </template>
         <script type="module" src="<?= $escape($assetBase . $assets['script']) ?>"></script>
     <?php endif; ?>
 </body>

@@ -1,7 +1,7 @@
 import {
   AmbientLight, Box3, BoxGeometry, CircleGeometry, DirectionalLight, Group,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Quaternion,
-  Raycaster, Scene, Vector3, WebGLRenderer,
+  Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -55,24 +55,6 @@ export function flightPose(elapsed, alignmentDuration) {
     align: alignmentDuration ? ease(elapsed / alignmentDuration) : 1,
     settle: ease((jumpTime - chargeDuration - warpDuration) / brakeDuration),
   };
-}
-
-export function earthSites(earth) {
-  const locations = [
-    ['namib', -24.48685, 15.79614, -31.3],
-    ['chartres', 48.44750, 1.48722, -13, -3.2],
-  ];
-  const ray = new Raycaster();
-  earth.updateMatrixWorld(true);
-  return locations.map(([id, latitude, longitude, longitudeOffset, latitudeOffset = 0]) => {
-    // Align each marker to its region on the stylized coastlines.
-    const lat = (latitude + latitudeOffset) * Math.PI / 180;
-    const lon = (longitude + longitudeOffset) * Math.PI / 180;
-    const normal = new Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
-    ray.set(normal.clone().multiplyScalar(2), normal.clone().negate());
-    const hit = ray.intersectObject(earth, true)[0]?.point ?? normal.clone().multiplyScalar(0.5);
-    return { id, position: earth.worldToLocal(hit.addScaledVector(normal, 0.006)) };
-  });
 }
 
 function disposeModels(models) {
@@ -148,7 +130,6 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   }
 
   const earth = fitModel(earthModel, 1);
-  const sites = earthSites(earth);
   earth.rotation.set(-0.15, -1.4, -0.07);
   scene.add(earth);
   const moonModel = new FBXLoader().parse(moonData, '');
@@ -163,9 +144,9 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   moon.rotation.set(0.12, -0.55, -0.3);
   const station = fitModel(makeStation(), 1);
   const models = new Map([
-    ['earth', { model: earth, scale: earth.scale.x, size: 5.3, yaw: -1.4, site: null }],
-    ['station', { model: station, scale: station.scale.x, size: 4.6, yaw: 0, site: 'analysis' }],
-    ['moon', { model: moon, scale: moon.scale.x, size: 5.1, yaw: -0.55, site: 'lunar-base' }],
+    ['earth', { model: earth, scale: earth.scale.x, size: 5.3, yaw: -1.4 }],
+    ['station', { model: station, scale: station.scale.x, size: 4.6, yaw: 0 }],
+    ['moon', { model: moon, scale: moon.scale.x, size: 5.1, yaw: -0.55 }],
   ]);
   let visibleIds = ['earth', 'station', 'moon'];
   let onwardIds = [];
@@ -195,8 +176,6 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   const arrivalPosition = new Vector3();
   const projected = new Vector3();
   const world = new Vector3();
-  const surfaceNormal = new Vector3();
-  const toCamera = new Vector3();
   const viewDirection = new Vector3();
   const swaySeed = Math.random() * Math.PI * 2;
   let width = 0;
@@ -272,17 +251,6 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     return projections;
   }
 
-  function projectSites() {
-    const target = models.get(targetId);
-    if (target.site) return [{ id: target.site, visible: true, ...project(target.model.position) }];
-    return sites.map(({ id, position }) => {
-      world.copy(position).applyMatrix4(earth.matrixWorld);
-      surfaceNormal.subVectors(world, earth.position);
-      toCamera.subVectors(camera.position, world);
-      return { id, visible: surfaceNormal.dot(toCamera) > 0, ...project(world) };
-    });
-  }
-
   function draw(now) {
     frame = undefined;
     if (!width || !height || document.hidden || signal.aborted) return;
@@ -347,7 +315,6 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
         const depth = world.copy(model.position).applyMatrix4(camera.matrixWorldInverse).z;
         return { id, diameter: size / (-depth * 2 * fovSlope) * height, ...project(model.position) };
       }),
-      sites: pose.phase === 'arrival' ? projectSites() : [],
       phase: pose.phase,
       speed: pose.speed,
     });

@@ -8,7 +8,6 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; color: var(--cream); background: #070a16; }
-[data-mission-intro], [data-homepage] { -webkit-user-select: none; user-select: none; }
 button { font: inherit; }
 :focus-visible { outline: 3px solid var(--cream); outline-offset: -5px; }
 
@@ -187,7 +186,7 @@ button { font: inherit; }
   inset: 0;
   background: linear-gradient(transparent 46%, #8ce2ff30 51%, transparent 57%);
   mix-blend-mode: screen;
-  animation: relic-scan 6s linear infinite;
+  animation: hologram-scan 6s linear infinite;
 }
 .cockpit-hologram h3 {
   margin: 0 0 .35rem;
@@ -493,7 +492,6 @@ button { font: inherit; }
 [data-landing="done"][data-target="earth"] .cockpit-stage {
   background: linear-gradient(#1b3652, #6e8c9a 37%, #dbb58d 58%, #b68760);
 }
-.exploration[data-view="cockpit"] .flight-footer { display: none; }
 @media (max-width: 440px) {
   .cockpit-topbar { padding-inline: .55rem; gap: .35rem; }
   .cockpit-control-deck { grid-template-columns: auto 1fr; gap: .35rem; }
@@ -591,153 +589,9 @@ button { font: inherit; }
   [data-rendered] .space-target:hover { box-shadow: inset 0 0 0 2px #a7f8d59e; }
 }
 
-.flight-footer {
-  position: absolute;
-  right: max(0.9rem, env(safe-area-inset-right));
-  bottom: max(0.65rem, env(safe-area-inset-bottom));
-}
-
-.github-link {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border: 1px solid #6c8a9e80;
-  border-radius: 50%;
-  color: #fff;
-  background: #10182a;
-  pointer-events: auto;
-}
-
-.github-link:hover { background: #263852; }
-
-.relic-transmission {
-  --transmission-width: min(32vw, 40dvh, 27rem);
-  position: fixed;
-  inset: 0;
-  width: var(--transmission-width);
-  height: max-content;
-  margin: auto;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  color: #b7f4ff;
-  background: transparent;
-}
-
-.relic-transmission::backdrop { background: #04132442; }
-
-.relic-beam {
-  --beam-landing-y: calc(50% - var(--transmission-width) / 1.5 + 8px);
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-}
-
-.relic-transmission[data-behind] .relic-beam { visibility: hidden; }
-
-.relic-beam::before, .relic-beam::after { content: ""; position: absolute; }
-
-.relic-beam::before {
-  inset: 0;
-  clip-path: polygon(
-    var(--target-x) var(--target-y),
-    calc(50% - var(--transmission-width) * 0.18) var(--beam-landing-y),
-    calc(50% + var(--transmission-width) * 0.46) var(--beam-landing-y)
-  );
-  background:
-    radial-gradient(circle at var(--target-x) var(--target-y), #c3f6ffd9, #62d7ff70 9%, #3b92e534 22%),
-    repeating-linear-gradient(0deg, #90e5ff55 0 1px, transparent 1px 5px);
-}
-
-.relic-beam::after {
-  left: var(--target-x);
-  top: var(--target-y);
-  width: 0.55rem;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: #c3f6ff;
-  box-shadow: 0 0 0.85rem 0.31rem #61d9ffad;
-}
-
-.relic-signal {
-  position: relative;
-  z-index: 1;
-  aspect-ratio: 3 / 4;
-  isolation: isolate;
-  overflow: hidden;
-  mask-image: linear-gradient(transparent, black 7% 90%, transparent);
-  filter: drop-shadow(0 0 1rem #65caff9c);
-}
-
-.relic-signal img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.92;
-  filter: grayscale(1) sepia(1) hue-rotate(134deg) saturate(1.55) contrast(1.14) brightness(1.12);
-}
-
-.relic-signal::before, .relic-signal::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.relic-signal::before {
-  z-index: 1;
-  background: repeating-linear-gradient(0deg, #010c1b65 0 1px, transparent 1px 4px);
-}
-
-.relic-signal::after {
-  z-index: 2;
-  background: linear-gradient(transparent 43%, #8ce2ff38 52%, transparent 64%);
-  mix-blend-mode: screen;
-  transform: translateY(-100%);
-}
-
-.relic-transmission[open][data-ready] .relic-signal {
-  animation: relic-connect 820ms linear both;
-}
-
-.relic-transmission[open][data-ready] .relic-signal::after {
-  animation: relic-scan 5s 820ms linear infinite;
-}
-
-@keyframes relic-connect {
-  0%, 7% { opacity: 0.15; transform: scaleY(0.94); }
-  11%, 20% { opacity: 0.78; transform: translateX(-3px) skewX(-5deg); }
-  23%, 30% { opacity: 0.15; transform: translateX(4px) scaleY(0.95); }
-  33%, 48% { opacity: 0.88; transform: translateX(2px) skewX(2deg); }
-  50%, 57% { opacity: 0.12; transform: translateX(-2px) scaleY(0.98); }
-  64%, 100% { opacity: 1; transform: none; }
-}
-
-@keyframes relic-scan {
+@keyframes hologram-scan {
   from { transform: translateY(-100%); }
   to { transform: translateY(100%); }
-}
-
-.relic-transmission form { position: absolute; top: 0; right: 0; z-index: 2; }
-
-.relic-transmission button {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  color: inherit;
-  background: #102139ab;
-  font-size: 1.65rem;
-  cursor: pointer;
-}
-
-@media (max-width: 700px) {
-  .relic-transmission { --transmission-width: min(78vw, 30dvh); }
 }
 
 .scene-status {
@@ -818,6 +672,4 @@ button { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .warp-veil { display: none; }
   .scene-spinner { animation: none; }
-  .relic-transmission[open][data-ready] .relic-signal,
-  .relic-transmission[open][data-ready] .relic-signal::after { animation: none; }
 }
