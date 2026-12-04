@@ -90,7 +90,7 @@ function createSurface(targetId) {
 }
 
 export async function mountCockpit({
-  viewport, targetId, signal, reducedMotion, getProgress, onContextLost, onConsoleLayout,
+  viewport, targetId, signal, reducedMotion, getProgress, onContextLost, onConsoleLayout, onReady,
 }) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -117,6 +117,7 @@ export async function mountCockpit({
   let height = 0;
   let layoutDirty = true;
   let stopped = false;
+  let ready = false;
 
   function stop() {
     if (stopped) return;
@@ -163,6 +164,10 @@ export async function mountCockpit({
       layoutDirty = false;
     }
     renderer.render(scene, camera);
+    if (!ready) {
+      ready = true;
+      onReady?.();
+    }
     if (!reducedMotion.matches && amount < 1) refresh();
   }
 

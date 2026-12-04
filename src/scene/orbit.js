@@ -1,5 +1,5 @@
 import {
-  AmbientLight, Box3, BoxGeometry, CircleGeometry, DirectionalLight, Group,
+  AmbientLight, Box3, BoxGeometry, CircleGeometry, CubicBezierCurve3, DirectionalLight, Group,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Quaternion,
   Scene, Vector3, WebGLRenderer,
 } from 'three';
@@ -109,8 +109,18 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   const camera = new PerspectiveCamera(44, 1, 0.1, 150);
   let frame;
   let resize;
+  let boarding;
+
+  function cancelBoarding() {
+    boarding?.resolve(null);
+    boarding = undefined;
+    camera.near = .1;
+    camera.fov = 44;
+    camera.updateProjectionMatrix();
+  }
 
   signal.addEventListener('abort', () => {
+    cancelBoarding();
     resize?.disconnect();
     cancelAnimationFrame(frame);
     disposeModels([scene]);
@@ -254,6 +264,34 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   function draw(now) {
     frame = undefined;
     if (!width || !height || document.hidden || signal.aborted) return;
+    if (boarding) {
+      const step = boarding.previousTime === undefined ? 0 : Math.min(.06, (now - boarding.previousTime) / 1000);
+      boarding.previousTime = now;
+      boarding.elapsed += step;
+      const amount = reducedMotion.matches ? 1 : Math.min(1, boarding.elapsed / 1.35);
+      const blend = ease(amount);
+      boarding.path.getPoint(blend, camera.position);
+      boarding.heading.setFromRotationMatrix(new Matrix4().lookAt(camera.position, boarding.focus, boarding.up));
+      camera.quaternion.copy(boarding.fromHeading).slerp(boarding.heading, ease(Math.min(1, amount * 1.5)));
+      camera.fov = 44 - 5 * ease(amount);
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      if (amount < 1) {
+        schedule();
+      } else {
+        const snapshot = document.createElement('canvas');
+        snapshot.width = canvas.width;
+        snapshot.height = canvas.height;
+        const context = snapshot.getContext('2d');
+        if (context) {
+          context.fillStyle = '#070a16';
+          context.fillRect(0, 0, snapshot.width, snapshot.height);
+          context.drawImage(canvas, 0, 0);
+        }
+        boarding.resolve(context ? snapshot : null);
+      }
+      return;
+    }
     const reduced = reducedMotion.matches;
     const delta = reduced || previousTime === undefined ? 0 : Math.min(0.06, (now - previousTime) / 1000);
     previousTime = now;
@@ -336,6 +374,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   }
 
   function aimAt(ids) {
+    cancelBoarding();
     visibleIds = ids;
     onwardIds = [];
     targetId = ids[0];
@@ -346,6 +385,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   }
 
   function navigate(id, onward, immediate, onDone) {
+    cancelBoarding();
     const model = models.get(id).model;
     let departure;
     if (!immediate && hasFrame && model.visible) {
@@ -380,6 +420,9 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   });
   resize.observe(viewport);
   document.addEventListener('visibilitychange', resetFrame, { signal });
+  document.addEventListener('visibilitychange', () => {
+    if (boarding) boarding.previousTime = undefined;
+  }, { signal });
   reducedMotion.addEventListener('change', resetFrame, { signal });
   aimAt(['earth', 'station', 'moon']);
 
@@ -413,5 +456,33 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     // The destination links still work if the spaceship asset fails.
   });
 
-  return { aimAt, navigate };
+  return {
+    aimAt,
+    navigate,
+    enterCockpit() {
+      if (signal.aborted || reducedMotion.matches || !ship.children.length) return Promise.resolve(null);
+      cancelBoarding();
+      ship.updateMatrixWorld(true);
+      const localToWorld = (x, y, z) => ship.localToWorld(new Vector3(x, y, z));
+      // The supplied model's upper canopy lies just behind the centre of its hull.
+      // Approach over the roof, ending a few centimetres above the canopy.
+      const path = new CubicBezierCurve3(
+        camera.position.clone(),
+        localToWorld(0, 1.35, 1.1),
+        localToWorld(0, .65, .28),
+        localToWorld(0, .11, .23),
+      );
+      const focus = localToWorld(0, .055, .19);
+      const up = new Vector3(0, 0, -1).applyQuaternion(ship.quaternion);
+      camera.near = .005;
+      camera.updateProjectionMatrix();
+      return new Promise((resolve) => {
+        boarding = {
+          path, focus, up, heading: new Quaternion(),
+          fromHeading: camera.quaternion.clone(), elapsed: 0, resolve,
+        };
+        resetFrame();
+      });
+    },
+  };
 }

@@ -74,6 +74,63 @@ export function mount(root) {
   let approachClock;
   let approachInterval;
   let openingMission = false;
+  let boardingTransition;
+
+  function cancelEntryTransition() {
+    if (!boardingTransition) return;
+    for (const animation of boardingTransition.animations) animation.cancel();
+    boardingTransition.snapshot?.remove();
+    boardingTransition = undefined;
+    delete cockpit.dataset.entering;
+  }
+
+  function finishEntryTransition() {
+    const transition = boardingTransition;
+    if (!transition?.snapshot || transition.animations.length) return;
+    if (reducedMotion.matches) {
+      cancelEntryTransition();
+      return;
+    }
+    const options = { duration: 650, easing: 'cubic-bezier(.22,.65,.3,1)', fill: 'both' };
+    const dissolve = transition.snapshot.animate([
+      { opacity: 1, transform: 'scale(1)', filter: 'blur(0px) brightness(1)' },
+      { opacity: .8, transform: 'scale(1.07)', filter: 'blur(2px) brightness(1.35)', offset: .35 },
+      { opacity: 0, transform: 'scale(1.2)', filter: 'blur(7px) brightness(1.2)' },
+    ], options);
+    const settle = cockpit.animate([
+      { transform: 'scale(1.11)', opacity: .15, filter: 'blur(4px)' },
+      { transform: 'scale(1.035)', opacity: .9, filter: 'blur(1px)', offset: .65 },
+      { transform: 'scale(1)', opacity: 1, filter: 'blur(0px)' },
+    ], options);
+    transition.animations.push(dissolve, settle);
+    Promise.allSettled([dissolve.finished, settle.finished]).then(() => {
+      if (boardingTransition === transition) cancelEntryTransition();
+    });
+  }
+
+  async function enterCockpit(target) {
+    const transition = { animations: [], snapshot: undefined };
+    cancelEntryTransition();
+    boardingTransition = transition;
+    panel.hidden = true;
+    let snapshot;
+    try {
+      snapshot = await orbit.enterCockpit();
+    } catch {
+      // The first-person view remains accessible if the final frame cannot be copied.
+    }
+    if (boardingTransition !== transition || flightTarget !== target) return;
+    if (snapshot && !reducedMotion.matches) {
+      snapshot.className = 'cockpit-entry-frame';
+      snapshot.setAttribute('aria-hidden', 'true');
+      root.append(snapshot);
+      transition.snapshot = snapshot;
+      cockpit.dataset.entering = '';
+    } else {
+      cancelEntryTransition();
+    }
+    revealCockpit(target);
+  }
 
   function alignProjections() {
     if (cockpit.hidden) return;
@@ -126,6 +183,7 @@ export function mount(root) {
     fallbackNotice.hidden = false;
     modeButton.textContent = 'Rétablir la vue 3D';
     alignProjections();
+    finishEntryTransition();
     if (document.activeElement === document.body) cockpitTarget.focus({ preventScroll: true });
   }
 
@@ -181,6 +239,7 @@ export function mount(root) {
         signal: attempt.signal,
         reducedMotion,
         getProgress: progress,
+        onReady: finishEntryTransition,
         onContextLost: () => useLightView(attempt),
         onConsoleLayout: (positions) => {
           const viewportHeight = cockpitViewport.clientHeight;
@@ -264,6 +323,7 @@ export function mount(root) {
   }
 
   function showRoute(event) {
+    cancelEntryTransition();
     const target = destinations.get(window.location.hash);
 
     if (target) {
@@ -276,8 +336,8 @@ export function mount(root) {
         panel.hidden = false;
         retry.hidden = true;
         status.textContent = 'En route vers ' + target.heading + '…';
-        orbit.navigate(target.model, orbitDestinations.get(target.model), reducedMotion.matches, () => {
-          if (flightTarget === target) revealCockpit(target);
+        orbit.navigate(target.model, [], reducedMotion.matches, () => {
+          if (flightTarget === target) enterCockpit(target);
         });
       } else {
         revealCockpit(target);
@@ -358,9 +418,13 @@ export function mount(root) {
   orbitButton.addEventListener('click', () => { window.location.hash = '#/exploration'; });
   retry.addEventListener('click', loadOrbit);
   window.addEventListener('hashchange', showRoute);
+  reducedMotion.addEventListener('change', () => {
+    if (reducedMotion.matches && boardingTransition?.snapshot) cancelEntryTransition();
+  });
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) {
       stopScene();
+      cancelEntryTransition();
       cancelApproach();
       cockpitDashboard?.dispose();
       projectionResize.disconnect();
