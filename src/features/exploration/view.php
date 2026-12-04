@@ -14,7 +14,7 @@
         <a class="space-target" href="#/lune" aria-label="Lune — Base lunaire"><span>Lune</span></a>
     </nav>
     <nav class="mission-points" aria-label="Points de mission" data-mission-points hidden>
-        <a class="mission-point" href="<?= $escape($base . '/namib/') ?>" data-body="earth" data-point="namib"><span>Namib</span></a>
+        <a class="mission-point" href="<?= $escape($base . '/namib/') ?>" data-body="earth" data-point="namib"><span>Désert du Namib</span></a>
         <button class="mission-point" type="button" data-body="earth" data-point="chartres"><span>Chartres</span></button>
         <a class="mission-point" href="<?= $escape($base . '/iss/') ?>" data-body="station" data-point="analysis"><span>Poste d’analyse</span></a>
         <a class="mission-point" href="<?= $escape($base . '/lune/') ?>" data-body="moon" data-point="lunar-base"><span>Base lunaire</span></a>

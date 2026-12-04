@@ -6,17 +6,17 @@ const messages = new Map([
   ['orbit-arrived:earth', {
     pose: 'bonjour', frequency: 'balanced',
     text: 'Bienvenue en orbite ! Le camp du Namib est notre première étape. Je peux t’y emmener.',
-    action: { id: 'namib', label: 'Ouvrir le Namib' },
+    action: { id: 'namib', label: 'Se rendre au désert du Namib' },
   }],
   ['orbit-arrived:station', {
     pose: 'idee', frequency: 'balanced',
     text: 'ISS en vue ! Le poste d’analyse est notre point d’entrée à bord.',
-    action: { id: 'analysis', label: 'Ouvrir le poste d’analyse' },
+    action: { id: 'analysis', label: "Se rendre au poste d'analyse" },
   }],
   ['orbit-arrived:moon', {
     pose: 'idee', frequency: 'balanced',
     text: 'Orbite lunaire stabilisée. On peut rejoindre la base depuis son repère.',
-    action: { id: 'lunar-base', label: 'Ouvrir la base lunaire' },
+    action: { id: 'lunar-base', label: 'Se rendre sur la base lunaire' },
   }],
   ['orbit-travel', {
     pose: 'reflexion', frequency: 'chatty',

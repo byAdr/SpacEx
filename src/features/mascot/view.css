@@ -1,11 +1,13 @@
 .mascot {
   --mascot-accent: #9de8f7;
-  --mascot-edge: max(0.75rem, env(safe-area-inset-left));
+  --mascot-edge: max(0.75rem, env(safe-area-inset-right));
   --mascot-width: clamp(7rem, 15vw, 11rem);
   --mascot-gap: 0.35rem;
   position: absolute;
   z-index: 4;
-  left: var(--mascot-edge);
+  right: var(--mascot-edge);
+  left: auto;
+  flex-direction: row-reverse;
   bottom: max(0.75rem, env(safe-area-inset-bottom));
   display: flex;
   align-items: flex-end;
@@ -42,7 +44,7 @@
   overflow: auto;
   padding: 0.3rem 0.9rem 0.8rem;
   border: 1px solid #5698b7;
-  border-radius: 0.65rem 0.65rem 0.65rem 0.2rem;
+  border-radius: 0.65rem 0.65rem 0.2rem 0.65rem;
   background:
     repeating-linear-gradient(0deg, #72cced0b 0 1px, transparent 1px 5px),
     linear-gradient(137deg, #142d45, #0d1b32 80%);
@@ -90,7 +92,7 @@
 
 .mascot-action:hover { background: #2e5672; }
 
-.mascot-settings { position: absolute; z-index: 1; top: 0; left: 0; }
+.mascot-settings { position: relative; z-index: 1; }
 
 .mascot-settings summary {
   display: grid;
@@ -108,8 +110,10 @@
 
 .mascot-preferences {
   position: absolute;
-  bottom: 100%;
-  left: 0;
+  top: 100%;
+  bottom: auto;
+  right: 0;
+  left: auto;
   width: 14rem;
   padding: 0.35rem 0.65rem;
   border: 1px solid #5698b7;
@@ -156,3 +160,5 @@
 @media (prefers-reduced-motion: reduce) {
   .mascot-bubble { animation: none; }
 }
+
+.mascot-heading__actions { display: flex; align-items: center; gap: 0.3rem; }
