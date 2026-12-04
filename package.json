@@ -1,0 +1,60 @@
+{
+  "name": "missionspacex-litha-loader",
+  "version": "1.0.0",
+  "description": "Loader Litha Espresso : une machine à café remplit une tasse pendant le chargement. JavaScript natif, accessible, sans dépendance.",
+  "type": "module",
+  "main": "./index.js",
+  "module": "./index.js",
+  "types": "./index.d.ts",
+  "style": "./loader.css",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./loader.css": "./loader.css",
+    "./assets/*": "./assets/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "loader.css",
+    "demo.html",
+    "assets/machine-litha-cartoon-v2-optimized.webp",
+    "assets/machine-litha-green.svg",
+    "assets/cup-litha-supplied.webp",
+    "assets/coffee-interior-supplied.webp",
+    "assets/cup-supplied-mask.svg",
+    "assets/cup-supplied-window-mask.svg"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "loader",
+    "loading",
+    "spinner",
+    "progress",
+    "modal",
+    "coffee",
+    "litha",
+    "vanilla-js",
+    "accessible",
+    "nuit-de-l-info"
+  ],
+  "author": "Équipe Mission SpacEx (Nuit de l'Info 2026)",
+  "homepage": "https://spacex-dun-seven.vercel.app/litha/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/byAdr/SpacEx.git"
+  },
+  "bugs": "https://github.com/byAdr/SpacEx/issues",
+  "license": "MIT"
+}
