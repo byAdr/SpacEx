@@ -8,11 +8,16 @@ import { mountIntro } from './features/intro/index.js';
 import { showLitha } from './features/litha-loader/index.js';
 import { mountMascot } from './features/mascot/index.js';
 import { createCamp, createCampMission } from './features/camp/campPreview.js';
+import { currentRoute, navigate, normalizeLegacyRoute } from './navigation.js';
+import { canEnterRoute } from './mission/progression.js';
+
+normalizeLegacyRoute();
 
 const intro = document.querySelector('[data-mission-intro]');
 const homepage = document.querySelector('[data-homepage]');
 
 intro.addEventListener('missionspacex:launch', async ({ detail }) => {
+  if (!currentRoute()) navigate('#/espace', { notify: false });
   intro.hidden = true;
   homepage.hidden = false;
   const exploration = homepage.querySelector('[data-exploration]');
@@ -63,13 +68,13 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
   }
 
   async function departCamp() {
-    if (window.location.hash !== '#/camp' || !mission.store.hasDeparted()) return;
-    window.history.replaceState(window.history.state, '', '#/espace');
+    if (currentRoute() !== '#/camp' || !mission.store.hasDeparted()) return;
+    navigate('#/espace', { replace: true, notify: false });
     if (!await loadRoute(() => showSpace())) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     moonTimer = setTimeout(() => {
-      if (window.location.hash === '#/espace' && !exploration.querySelector('dialog[open]')) {
-        window.location.hash = '#/lune';
+      if (currentRoute() === '#/espace' && !exploration.querySelector('dialog[open]')) {
+        navigate('#/lune');
       }
     }, reduced ? 0 : 1200);
   }
@@ -77,7 +82,12 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
   function showRoute(event, onProgress) {
     cancelTransition();
     const version = ++routeVersion;
-    const hash = window.location.hash;
+    let hash = currentRoute();
+    const moonBlocked = !canEnterRoute(hash, mission.store.hasDeparted());
+    if (moonBlocked) {
+      navigate('#/espace', { replace: true, notify: false });
+      hash = '#/espace';
+    }
     if (hash === '#/camp') {
       function enterCamp(update) {
         space.hide();
@@ -85,7 +95,7 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
         camp ??= createCamp(homepage, {
           mission,
           companion,
-          onBack: () => { window.location.hash = '#/espace'; },
+          onBack: () => navigate('#/espace'),
           onDepart: departCamp,
           backLabel: '← Retour en orbite',
         });
@@ -101,9 +111,9 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
         camp?.hide();
         if (companion.parentElement !== exploration) exploration.append(companion);
         const { createMoon } = await import('./features/moon/moonPreview.js');
-        if (version !== routeVersion || window.location.hash !== '#/base-lunaire') return;
+        if (version !== routeVersion || currentRoute() !== '#/base-lunaire') return;
         moon ??= createMoon(homepage, {
-          onBack: () => { window.location.hash = '#/lune'; },
+          onBack: () => navigate('#/lune'),
           backLabel: '← Retour en orbite',
         });
         return moon.show({ onProgress: update });
@@ -114,13 +124,26 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
 
     if (event && !hash) {
       space.hide();
+      camp?.hide();
+      moon?.hide();
       window.location.reload();
       return;
     }
-    void showSpace(event);
+    const ready = showSpace(event);
+    if (moonBlocked) space.explainMoonLock();
+    return ready;
   }
 
-  window.addEventListener('hashchange', showRoute);
+  window.addEventListener('mission:navigate', showRoute);
+  window.addEventListener('popstate', (event) => {
+    normalizeLegacyRoute();
+    showRoute(event);
+  });
+  window.addEventListener('hashchange', () => {
+    if (!window.location.hash) return;
+    normalizeLegacyRoute();
+    showRoute(new Event('mission:navigate'));
+  });
   window.addEventListener('pagehide', (event) => {
     cancelTransition();
     if (!event.persisted) {

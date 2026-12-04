@@ -3,4 +3,4 @@
 declare(strict_types=1);
 
 $query = http_build_query($_GET, '', '&', PHP_QUERY_RFC3986);
-header('Location: ../' . ($query === '' ? '' : '?' . $query) . '#/camp');
+header('Location: ../desert' . ($query === '' ? '' : '?' . $query));

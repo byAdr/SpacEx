@@ -119,7 +119,7 @@ function makeStation() {
   return station;
 }
 
-export async function mountOrbit({ viewport, signal, onContextLost, onFrame, reducedMotion }) {
+export async function mountOrbit({ viewport, signal, onContextLost, onFrame, reducedMotion, moonLocked = false }) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   const canvas = renderer.domElement;
@@ -173,6 +173,9 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     }
   });
   moonSurfaces.forEach(({ color }) => color.multiplyScalar(5));
+  const moonColors = new Map([...moonSurfaces].map((surface) => [surface, surface.color.clone()]));
+  const tintMoon = (locked) => moonColors.forEach((color, surface) => surface.color.copy(color).multiplyScalar(locked ? 0.12 : 1));
+  tintMoon(moonLocked);
   const moon = fitModel(moonModel, 1);
   moon.rotation.set(0.12, -0.55, -0.3);
   const station = fitModel(makeStation(), 1);
@@ -516,5 +519,8 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     });
   }
 
-  return { aimAt, navigate, enterCockpit, cancelBoarding, shipReady };
+  return {
+    aimAt, navigate, enterCockpit, cancelBoarding, shipReady,
+    setMoonLocked(locked) { tintMoon(locked); resetFrame(); },
+  };
 }

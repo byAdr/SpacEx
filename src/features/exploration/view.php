@@ -6,6 +6,7 @@ $relics = [
 ?>
 <section class="exploration" data-exploration aria-label="Exploration spatiale">
     <h1 class="visually-hidden" tabindex="-1">Mission SpacEx</h1>
+    <p class="moon-lock-notice" data-moon-lock-notice role="status" hidden></p>
     <div class="space" data-viewport aria-hidden="true">
         <div class="warp-veil"></div>
     </div>
@@ -15,17 +16,17 @@ $relics = [
         <button class="retry" type="button" data-retry aria-label="Réessayer" hidden></button>
     </div>
     <nav class="space-destinations" aria-label="Destinations">
-        <a class="space-target" href="#/espace" aria-label="Terre — Camp du Namib"><span>Terre</span></a>
-        <a class="space-target" href="#/iss" aria-label="ISS — Station spatiale internationale" hidden><span>ISS</span></a>
-        <a class="space-target" href="#/lune" aria-label="Lune — Base lunaire"><span>Lune</span></a>
+        <a class="space-target" href="<?= $escape($base . '/espace') ?>" aria-label="Terre — Camp du Namib"><span>Terre</span></a>
+        <a class="space-target" href="<?= $escape($base . '/espace?destination=iss') ?>" aria-label="ISS — Station spatiale internationale" hidden><span>ISS</span></a>
+        <a class="space-target" href="<?= $escape($base . '/espace?destination=lune') ?>" aria-label="Lune — Base lunaire"><span>Lune</span></a>
     </nav>
     <nav class="mission-points" aria-label="Points de mission" data-mission-points hidden>
-        <a class="mission-point" href="#/camp" data-body="earth" data-point="namib"><span>Désert du Namib</span></a>
+        <a class="mission-point" href="<?= $escape($base . '/desert') ?>" data-body="earth" data-point="namib"><span>Désert du Namib</span></a>
         <?php foreach ($relics as $id => [$place]): ?>
             <button class="mission-point" type="button" data-body="earth" data-point="<?= $escape($id) ?>" data-relic-point><span><?= $escape($place) ?></span></button>
         <?php endforeach; ?>
-        <a class="mission-point" href="<?= $escape($base . '/iss/') ?>" data-body="station" data-point="analysis"><span>Poste d’analyse</span></a>
-        <a class="mission-point" href="#/base-lunaire" data-body="moon" data-point="lunar-base"><span>Base lunaire</span></a>
+        <a class="mission-point" href="<?= $escape($publicBase . '/iss/') ?>" data-body="station" data-point="analysis"><span>Poste d’analyse</span></a>
+        <a class="mission-point" href="<?= $escape($base . '/lune') ?>" data-body="moon" data-point="lunar-base"><span>Base lunaire</span></a>
     </nav>
     <footer class="flight-footer">
         <a class="github-link" href="https://github.com/byAdr/SpacEx" aria-label="Dépôt SpacEx sur GitHub">
@@ -41,7 +42,7 @@ $relics = [
         <dialog class="relic-transmission" aria-label="Transmission holographique de <?= $escape($place) ?>" data-relic="<?= $escape($id) ?>">
             <div class="relic-beam" aria-hidden="true"></div>
             <div class="relic-signal">
-                <img src="<?= $escape($base . '/media/' . $photo) ?>" alt="<?= $escape($description) ?>" width="<?= $width ?>" height="<?= $height ?>" loading="lazy">
+                <img src="<?= $escape($mediaBase . $photo) ?>" alt="<?= $escape($description) ?>" width="<?= $width ?>" height="<?= $height ?>" loading="lazy">
             </div>
         </dialog>
     <?php endforeach; ?>

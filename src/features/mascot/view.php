@@ -1,7 +1,7 @@
 <aside class="mascot" data-mascot aria-label="Compagnon de mission">
     <div class="mascot-controls">
         <button class="mascot-toggle" type="button" data-mascot-toggle aria-label="Compagnon de mission" aria-controls="mascot-panel" aria-expanded="false">
-            <img src="<?= $escape($base . '/media/mascot/robot-bonjour.webp') ?>" width="384" height="259" alt="" loading="lazy">
+            <img src="<?= $escape($mediaBase . 'mascot/robot-bonjour.webp') ?>" width="384" height="259" alt="" loading="lazy">
         </button>
     </div>
     <div class="mascot-bubble" id="mascot-panel" data-mascot-panel hidden>

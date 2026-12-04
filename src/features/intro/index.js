@@ -1,24 +1,15 @@
-const seenKey = 'mission-spacex-intro-seen';
+import { currentRoute } from '../../navigation.js';
 
 export function mountIntro(root) {
   const briefing = root.querySelector('[data-briefing]');
   const launch = root.querySelector('[data-launch]');
   const forceIntro = new URLSearchParams(window.location.search).get('intro') === '1';
-  const isReload = window.performance.getEntriesByType('navigation')[0]?.type === 'reload';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let skipIntro = false;
+  const skipIntro = Boolean(currentRoute()) && !forceIntro;
   let started = false;
   let launchedByClick = false;
 
   if (forceIntro) root.dataset.forceMotion = 'true';
-  try {
-    const seen = window.localStorage.getItem(seenKey) ?? window.localStorage.getItem('mission-namib-intro-seen');
-    skipIntro = Boolean(window.location.hash) && !forceIntro && !isReload && seen === 'true';
-    window.localStorage.setItem(seenKey, 'true');
-  } catch {
-    // Storage can be unavailable in private or restricted browsing contexts.
-  }
-
   function finishIntro(event) {
     if (event && event.target !== briefing) return;
     briefing.removeEventListener('animationend', finishIntro);

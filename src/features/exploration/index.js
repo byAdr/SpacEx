@@ -1,6 +1,8 @@
 import { showLitha } from '../litha-loader/index.js';
 import { mountMissionCockpit } from '../cockpit/index.js';
 import { reportActivity } from '../../mission/activity.js';
+import { currentRoute, navigate, routeFromURL } from '../../navigation.js';
+import { canEnterRoute, moonLockMessage } from '../../mission/progression.js';
 
 const earthOrbitRoute = '#/espace';
 const destinations = new Map([
@@ -25,7 +27,7 @@ export function mount(root, { isNamibComplete = () => false } = {}) {
   const destination = root.querySelector('[data-destination]');
   const destinationNav = root.querySelector('.space-destinations');
   const targets = new Map([...destinationNav.querySelectorAll('a')].map((link) => [
-    destinations.get(link.hash).model, link,
+    destinations.get(routeFromURL(link.href, document.documentElement.dataset.appBase)).model, link,
   ]));
   const pointNav = root.querySelector('[data-mission-points]');
   const points = new Map([...pointNav.querySelectorAll('.mission-point')].map((point) => [point.dataset.point, point]));
@@ -35,8 +37,29 @@ export function mount(root, { isNamibComplete = () => false } = {}) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const cockpitDialog = root.querySelector('[data-mission-cockpit]');
   const cockpit = mountMissionCockpit(cockpitDialog, reducedMotion);
+  const moonNotice = root.querySelector('[data-moon-lock-notice]');
   let controller;
   let orbit;
+
+  function explainMoonLock() {
+    moonNotice.textContent = moonLockMessage;
+    moonNotice.hidden = false;
+  }
+
+  function refreshMoonLock() {
+    const locked = !isNamibComplete();
+    for (const link of [targets.get('moon'), points.get('lunar-base')]) {
+      link.toggleAttribute('data-locked', locked);
+      if (locked) link.setAttribute('aria-disabled', 'true');
+      else link.removeAttribute('aria-disabled');
+    }
+    const moonLink = targets.get('moon');
+    moonLink.setAttribute('aria-label', locked ? `Lune verrouillée. ${moonLockMessage}` : 'Lune — Base lunaire');
+    moonLink.querySelector('span').textContent = locked ? 'Lune · Verrouillée' : 'Lune';
+    points.get('lunar-base').querySelector('span').textContent = locked ? '🔒 Base lunaire' : 'Base lunaire';
+    orbit?.setMoonLocked(locked);
+    if (!locked) moonNotice.hidden = true;
+  }
 
   function closeRelics() {
     for (const relic of relics.values()) relic.close();
@@ -62,8 +85,8 @@ export function mount(root, { isNamibComplete = () => false } = {}) {
   }
 
   function showRoute(event, returnFocus) {
-    const hash = window.location.hash;
-    if (!hash) window.history.replaceState(window.history.state, '', earthOrbitRoute);
+    refreshMoonLock();
+    const hash = currentRoute();
     const details = destinations.get(hash || earthOrbitRoute);
     closeRelics();
     pointNav.hidden = true;
@@ -145,7 +168,7 @@ export function mount(root, { isNamibComplete = () => false } = {}) {
     try {
       const { mountOrbit } = await import('../../scene/orbit.js');
       if (attempt.signal.aborted) return;
-      const scene = await mountOrbit({ viewport, signal: attempt.signal, onContextLost: showError, onFrame: drawOverlay, reducedMotion });
+      const scene = await mountOrbit({ viewport, signal: attempt.signal, onContextLost: showError, onFrame: drawOverlay, reducedMotion, moonLocked: !isNamibComplete() });
       if (attempt.signal.aborted) return;
       orbit = scene;
       root.dataset.rendered = '';
@@ -170,6 +193,10 @@ export function mount(root, { isNamibComplete = () => false } = {}) {
     link.addEventListener('click', async (event) => {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      if (!canEnterRoute(routeFromURL(link.href, document.documentElement.dataset.appBase), isNamibComplete())) {
+        explainMoonLock();
+        return;
+      }
       if (cockpitDialog.open) return;
       const route = window.location.href;
       const focused = root.contains(document.activeElement) ? document.activeElement : link;
@@ -190,8 +217,24 @@ export function mount(root, { isNamibComplete = () => false } = {}) {
       }
 
       // Local levels keep the shared loader open until their scene is ready.
-      if (!['#/camp', '#/base-lunaire'].includes(link.hash)) await showLitha(root);
-      if (window.location.href === route) window.location.assign(link.href);
+      const next = routeFromURL(link.href, document.documentElement.dataset.appBase);
+      if (!['#/camp', '#/base-lunaire'].includes(next)) await showLitha(root);
+      if (window.location.href === route) {
+        if (next) navigate(next);
+        else window.location.assign(link.href);
+      }
+    });
+  }
+  for (const link of targets.values()) {
+    link.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const route = routeFromURL(link.href, document.documentElement.dataset.appBase);
+      if (!canEnterRoute(route, isNamibComplete())) {
+        explainMoonLock();
+        return;
+      }
+      navigate(route);
     });
   }
   for (const [site, relic] of relics) {
@@ -217,6 +260,7 @@ export function mount(root, { isNamibComplete = () => false } = {}) {
 
   function show(event) {
     cockpit.close();
+    moonNotice.hidden = true;
     root.hidden = false;
     if (controller) showRoute(event);
     else {
@@ -236,5 +280,5 @@ export function mount(root, { isNamibComplete = () => false } = {}) {
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) hide();
   });
-  return { show, hide };
+  return { show, hide, explainMoonLock };
 }

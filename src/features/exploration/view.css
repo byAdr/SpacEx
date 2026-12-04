@@ -101,6 +101,47 @@ button { font: inherit; }
   white-space: nowrap;
 }
 
+.space-target[data-locked], .mission-point[data-locked] {
+  color: #c1c6d0;
+  cursor: not-allowed;
+}
+
+[data-rendered] .space-target[data-locked]::after {
+  content: '🔒';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #8794ab55;
+  border-radius: 50%;
+  background: #070a162b;
+  font-size: clamp(1.4rem, calc(var(--target-size, 80px) * 0.25), 2.8rem);
+  text-shadow: 0 2px 8px #000;
+}
+
+.exploration:not([data-rendered]) .space-target[data-locked] {
+  background: #0c101b;
+}
+
+.exploration:not([data-rendered]) .space-target[data-locked] span::before { content: '🔒 '; }
+
+.moon-lock-notice {
+  position: absolute;
+  z-index: 8;
+  top: 1rem;
+  left: 50%;
+  width: min(34rem, calc(100% - 2rem));
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #b2c4dd66;
+  border-radius: 0.75rem;
+  background: #10182aef;
+  color: #fff0cf;
+  text-align: center;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
 [data-rendered]:is([data-flight="align"], [data-flight="charge"], [data-flight="warp"], [data-flight="brake"]) .space-target {
   visibility: hidden;
 }
