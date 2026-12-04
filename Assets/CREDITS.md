@@ -25,3 +25,13 @@ Le rover, le téléphone et la trousse de secours sont dessinés avec des géom�
 | Rocks | Don Carson, via Poly Pizza | CC BY 3.0 (à confirmer), crédit affiché dans la page |
 
 Habitat, rover, bacs, échantillons, satellite relais, sol et mobilier du décor (serre, caisses, réservoirs, mâts d’éclairage, drapeau de mission, station scientifique, bord de cratère à l’horizon, ciel) : formes générées dans le moteur (`src/scene/moonModels.js`, `src/scene/moonDecor.js`). Elles servent aussi de repli si un GLB ne charge pas.
+
+# Crédits des modèles 3D du casino orbital (ISS)
+
+| Modèle | Auteur | Licence |
+| --- | --- | --- |
+| Voting machine (machine à sous) | jeremy, via Poly Pizza | CC BY 3.0, crédit affiché dans la page |
+| Drill (pince robotique) | Kay Lousberg, via Poly Pizza | CC0 1.0 |
+| Casino (pupitre d’entrée) | Poly by Google, via Poly Pizza | CC BY 3.0, crédit affiché dans la page |
+
+Module, tables, croupier, bras robotique, cargo, roulette et cartes : formes générées dans le moteur (`src/scene/issModels.js`). Elles servent aussi de repli si un GLB ne charge pas.

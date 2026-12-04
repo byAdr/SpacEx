@@ -11,6 +11,7 @@
     "build:watch": "vite build --watch",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:php": "php tests/cards.test.php",
     "build:vercel": "vite build && node scripts/vercel-static.mjs"
   },
   "dependencies": {
