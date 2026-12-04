@@ -1,5 +1,5 @@
 <section class="exploration" data-exploration aria-label="Exploration spatiale">
-    <h1 class="visually-hidden" tabindex="-1">Mission Namib</h1>
+    <h1 class="visually-hidden" tabindex="-1">Mission SpacEx</h1>
     <div class="space" data-viewport aria-hidden="true">
         <div class="warp-veil"></div>
     </div>
@@ -30,7 +30,7 @@
     <dialog class="relic-transmission" aria-label="Transmission holographique de Chartres" data-relic>
         <div class="relic-beam" aria-hidden="true"></div>
         <div class="relic-signal">
-            <img src="<?= $escape($base . '/media/chartres-relic.jpg') ?>" alt="Photo de l’équipe Mission Namib" width="1080" height="1440" loading="lazy">
+            <img src="<?= $escape($base . '/media/chartres-relic.jpg') ?>" alt="Photo de l’équipe Mission SpacEx" width="1080" height="1440" loading="lazy">
         </div>
         <form method="dialog">
             <button type="submit" aria-label="Fermer la transmission" autofocus>×</button>

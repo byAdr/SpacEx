@@ -1,4 +1,4 @@
-const seenKey = 'mission-namib-intro-seen';
+const seenKey = 'mission-spacex-intro-seen';
 
 export function mountIntro(root) {
   const briefing = root.querySelector('[data-briefing]');
@@ -12,7 +12,8 @@ export function mountIntro(root) {
 
   if (forceIntro) root.dataset.forceMotion = 'true';
   try {
-    introAlreadySeen = !forceIntro && !isReload && window.localStorage.getItem(seenKey) === 'true';
+    const seen = window.localStorage.getItem(seenKey) ?? window.localStorage.getItem('mission-namib-intro-seen');
+    introAlreadySeen = !forceIntro && !isReload && seen === 'true';
     window.localStorage.setItem(seenKey, 'true');
   } catch {
     // Storage can be unavailable in private or restricted browsing contexts.
@@ -22,7 +23,7 @@ export function mountIntro(root) {
     if (event && event.target !== briefing) return;
     briefing.removeEventListener('animationend', finishIntro);
     briefing.hidden = true;
-    root.dispatchEvent(new CustomEvent('missionnamib:launch', {
+    root.dispatchEvent(new CustomEvent('missionspacex:launch', {
       bubbles: true,
       detail: { source: 'mission-intro', launchedByClick },
     }));

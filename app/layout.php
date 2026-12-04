@@ -6,7 +6,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Mission Namib</title>
+    <title>Mission SpacEx</title>
     <?php foreach ($assets['styles'] ?? [] as $style): ?>
         <link rel="stylesheet" href="<?= $escape($assetBase . $style) ?>">
     <?php endforeach; ?>
@@ -22,7 +22,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
                 <?php require __DIR__ . '/../src/features/litha-loader/view.php'; ?>
             </template>
         <?php else: ?>
-            <h1>Mission Namib</h1>
+            <h1>Mission SpacEx</h1>
             <p role="alert">Les fichiers du site sont indisponibles. Exécutez npm run build puis rechargez la page.</p>
         <?php endif; ?>
     </main>

@@ -107,7 +107,6 @@
   font-size: clamp(3.5rem, 11vw, 6.25rem);
   letter-spacing: .03em;
   line-height: .96;
-  text-transform: uppercase;
   text-shadow: 0 0 22px #ffc94a55;
 }
 .briefing-crawl__text h1 span { color: #ffe69b; }

@@ -1,4 +1,4 @@
-# Mission Namib — Consignes communes aux assistants de code
+# Mission SpacEx — Consignes communes aux assistants de code
 
 Ce fichier s’applique à tout le dépôt. Le projet est un site web de la Nuit de l’Info 2026 réalisé par quatre développeurs. Il raconte une mission scientifique du Namib à l’ISS, puis à la Lune. L’équipe attend une application utilisable sur téléphone et PC, avec de vraies scènes 3D low poly, des destinations cliquables et des explications scientifiques vérifiables.
 

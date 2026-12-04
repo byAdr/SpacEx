@@ -8,7 +8,7 @@ import { showLitha } from './features/litha-loader/index.js';
 const intro = document.querySelector('[data-mission-intro]');
 const homepage = document.querySelector('[data-homepage]');
 
-intro.addEventListener('missionnamib:launch', async ({ detail }) => {
+intro.addEventListener('missionspacex:launch', async ({ detail }) => {
   intro.hidden = true;
   const loading = detail.launchedByClick ? showLitha(homepage) : null;
   homepage.hidden = false;

@@ -1,4 +1,4 @@
-# Mission Namib
+# Mission SpacEx
 
 Exploration interactive pour la Nuit de l’Info 2026. Après le briefing de lancement, choisissez la Terre ou la Lune pour lancer un saut en hyperespace et explorer les points de mission depuis l’orbite. Depuis la Terre, le vol se poursuit vers l’ISS.
 
@@ -16,7 +16,7 @@ Ouvrez http://127.0.0.1:8000/. Sous PowerShell, utilisez `npm.cmd` si nécessair
 
 ## Périmètre et structure pour les assistants IA
 
-Le briefing de `Maxime-Dev` s’affiche à la première visite et lors d’une actualisation (F5 ou Ctrl+F5). Le bouton « Lancer la mission » apparaît après dix secondes ou immédiatement au double-clic dans le générique. L’événement `missionnamib:launch` révèle la scène spatiale et démarre son chargement. Le lien `/?intro=1` permet aussi de rejouer le générique.
+Le briefing de `Maxime-Dev` s’affiche à la première visite et lors d’une actualisation (F5 ou Ctrl+F5). Le bouton « Lancer la mission » apparaît après dix secondes ou immédiatement au double-clic dans le générique. L’événement `missionspacex:launch` révèle la scène spatiale et démarre son chargement. Le lien `/?intro=1` permet aussi de rejouer le générique.
 
 Le chargement Litha Espresso de `evandev` s’affiche au clic sur « Lancer la mission » puis à l’ouverture du Namib, du poste d’analyse de l’ISS ou de la base lunaire. Le café se termine par une dissipation en fumée. Les sauts orbitaux et la transmission de Chartres s’affichent directement.
 
