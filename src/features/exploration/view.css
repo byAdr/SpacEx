@@ -1,0 +1,380 @@
+:root {
+  color-scheme: dark;
+  --cream: #fff0cf;
+  --mint: #a7f8d5;
+  font: 100%/1.45 system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--cream); background: #070a16; }
+[data-mission-intro], [data-homepage] { -webkit-user-select: none; user-select: none; }
+button { font: inherit; }
+:focus-visible { outline: 3px solid var(--cream); outline-offset: -5px; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.exploration {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.space {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1px 1px at 21px 31px, #d6e5f4bd 90%, transparent) 0 0 / 251px 179px,
+    radial-gradient(1px 1px at 109px 87px, #8fabd48c 90%, transparent) 0 0 / 389px 277px,
+    radial-gradient(1px 1px at 51px 158px, #7695b798 90%, transparent) 0 0 / 163px 241px,
+    radial-gradient(1.5px 1.5px at 41px 236px, #bdd8f7bc 90%, transparent) 0 0 / 507px 367px,
+    radial-gradient(1px 1px at 87px 56px, #8ea6ce79 90%, transparent) 0 0 / 223px 433px,
+    radial-gradient(1px 1px at 243px 109px, #d6e5f4ba 90%, transparent) 0 0 / 373px 151px,
+    radial-gradient(ellipse at 50% 34%, #20445f8f, transparent 56%),
+    radial-gradient(ellipse at 67% 72%, #222b6258, transparent 68%),
+    #060913;
+}
+
+.space canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.space-destinations, .mission-points {
+  position: absolute;
+  inset: calc(50% + 2.5rem) 1rem auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  pointer-events: none;
+}
+
+.space-target, .mission-point {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid #6c8a9e;
+  border-radius: 0.65rem;
+  color: var(--cream);
+  background: #18243c;
+  cursor: pointer;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+[data-rendered] :is(.space-destinations, .mission-points) { inset: 0; }
+.exploration:not([data-rendered]):has(.mission-points:not([hidden])) .space-destinations {
+  inset: auto 1rem max(4.5rem, calc(env(safe-area-inset-bottom) + 3rem));
+}
+
+[data-rendered] .space-target {
+  position: absolute;
+  top: var(--target-y, 35%);
+  left: var(--target-x, 50%);
+  width: max(44px, var(--target-size, 44px));
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  translate: -50% -50%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-rendered] .space-target span {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  padding: 0.2rem 0.5rem;
+  border: 1px solid #a1c5dd47;
+  border-radius: 0.55rem;
+  background: #10182a;
+  font-size: 0.88rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+[data-rendered]:is([data-flight="align"], [data-flight="charge"], [data-flight="warp"], [data-flight="brake"]) .space-target {
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  [data-rendered] .space-target:hover { box-shadow: inset 0 0 0 2px #a7f8d59e; }
+}
+
+[data-rendered] .mission-point {
+  --signal: #97ffeb;
+  position: absolute;
+  left: var(--target-x);
+  top: var(--target-y);
+  translate: -50% -50%;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-rendered] .mission-point[data-behind] { visibility: hidden; }
+[data-rendered] [data-point="chartres"] { --signal: #ffe3a2; }
+
+[data-rendered] .mission-point::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--signal);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--signal) 0 25%, #0b1c2a 30%);
+  box-shadow: 0 0 0 4px #121e34b3, 0 0 15px var(--signal);
+}
+
+[data-rendered] .mission-point::after {
+  content: "";
+  position: absolute;
+  width: 25px;
+  height: 25px;
+  border: 1px solid var(--signal);
+  border-radius: 50%;
+  opacity: 0;
+  animation: hologram-pulse 2.8s ease-out infinite;
+}
+
+@keyframes hologram-pulse {
+  0%, 15% { opacity: 0.65; transform: scale(0.7); }
+  74%, 100% { opacity: 0; transform: scale(1.65); }
+}
+
+[data-rendered] .mission-point span {
+  position: absolute;
+  left: calc(50% + 15px);
+  padding: 0.23rem 0.55rem;
+  border: 1px solid var(--signal);
+  border-radius: 0.4rem;
+  color: var(--signal);
+  background: #10182a;
+  font-size: 0.82rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.flight-footer {
+  position: absolute;
+  right: max(0.9rem, env(safe-area-inset-right));
+  bottom: max(0.65rem, env(safe-area-inset-bottom));
+}
+
+.github-link {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #6c8a9e80;
+  border-radius: 50%;
+  color: #fff;
+  background: #10182a;
+  pointer-events: auto;
+}
+
+.github-link:hover { background: #263852; }
+
+.relic-transmission {
+  --transmission-width: min(32vw, 40dvh, 27rem);
+  position: fixed;
+  inset: 0;
+  width: var(--transmission-width);
+  height: max-content;
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  color: #b7f4ff;
+  background: transparent;
+}
+
+.relic-transmission::backdrop { background: #04132442; }
+
+.relic-beam {
+  --beam-landing-y: calc(50% - var(--transmission-width) / 1.5 + 8px);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.relic-transmission[data-behind] .relic-beam { visibility: hidden; }
+
+.relic-beam::before, .relic-beam::after { content: ""; position: absolute; }
+
+.relic-beam::before {
+  inset: 0;
+  clip-path: polygon(
+    var(--target-x) var(--target-y),
+    calc(50% - var(--transmission-width) * 0.18) var(--beam-landing-y),
+    calc(50% + var(--transmission-width) * 0.46) var(--beam-landing-y)
+  );
+  background:
+    radial-gradient(circle at var(--target-x) var(--target-y), #c3f6ffd9, #62d7ff70 9%, #3b92e534 22%),
+    repeating-linear-gradient(0deg, #90e5ff55 0 1px, transparent 1px 5px);
+}
+
+.relic-beam::after {
+  left: var(--target-x);
+  top: var(--target-y);
+  width: 0.55rem;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #c3f6ff;
+  box-shadow: 0 0 0.85rem 0.31rem #61d9ffad;
+}
+
+.relic-signal {
+  position: relative;
+  z-index: 1;
+  aspect-ratio: 3 / 4;
+  isolation: isolate;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, black 7% 90%, transparent);
+  filter: drop-shadow(0 0 1rem #65caff9c);
+}
+
+.relic-signal img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.92;
+  filter: grayscale(1) sepia(1) hue-rotate(134deg) saturate(1.55) contrast(1.14) brightness(1.12);
+}
+
+.relic-signal::before, .relic-signal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.relic-signal::before {
+  z-index: 1;
+  background: repeating-linear-gradient(0deg, #010c1b65 0 1px, transparent 1px 4px);
+}
+
+.relic-signal::after {
+  z-index: 2;
+  background: linear-gradient(transparent 43%, #8ce2ff38 52%, transparent 64%);
+  mix-blend-mode: screen;
+  transform: translateY(-100%);
+}
+
+.relic-transmission[open][data-ready] .relic-signal {
+  animation: relic-connect 820ms linear both;
+}
+
+.relic-transmission[open][data-ready] .relic-signal::after {
+  animation: relic-scan 5s 820ms linear infinite;
+}
+
+@keyframes relic-connect {
+  0%, 7% { opacity: 0.15; transform: scaleY(0.94); }
+  11%, 20% { opacity: 0.78; transform: translateX(-3px) skewX(-5deg); }
+  23%, 30% { opacity: 0.15; transform: translateX(4px) scaleY(0.95); }
+  33%, 48% { opacity: 0.88; transform: translateX(2px) skewX(2deg); }
+  50%, 57% { opacity: 0.12; transform: translateX(-2px) scaleY(0.98); }
+  64%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes relic-scan {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+
+.relic-transmission form { position: absolute; top: 0; right: 0; z-index: 2; }
+
+.relic-transmission button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: #102139ab;
+  font-size: 1.65rem;
+  cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .relic-transmission { --transmission-width: min(78vw, 30dvh); }
+}
+
+.scene-status { position: absolute; inset: 0; display: grid; place-items: center; }
+.scene-spinner {
+  width: 1.8rem;
+  aspect-ratio: 1;
+  border: 2px solid #b1f4dd45;
+  border-top-color: var(--mint);
+  border-radius: 50%;
+  animation: orbit-spin 800ms linear infinite;
+}
+
+.scene-status:has(.retry:not([hidden])) .scene-spinner { display: none; }
+@keyframes orbit-spin { to { rotate: 360deg; } }
+
+.retry {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  aspect-ratio: 1;
+  border: 1px solid #abefdb;
+  border-radius: 50%;
+  color: var(--mint);
+  background: #1b3853;
+  cursor: pointer;
+}
+
+.retry::before {
+  width: 0.9rem;
+  aspect-ratio: 1;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  content: "";
+}
+
+.retry::after {
+  position: absolute;
+  width: 0.36rem;
+  height: 0.36rem;
+  margin: 0 0 0.65rem 0.74rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  content: "";
+}
+
+.warp-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--warp-level, 0);
+  background:
+    radial-gradient(ellipse at 50% 50%, #82caff65, #416dcd24 24%, transparent 58%),
+    radial-gradient(ellipse at 50% 50%, transparent 36%, #243d9868 79%, #101632b8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .warp-veil { display: none; }
+  .scene-spinner { animation: none; }
+  [data-rendered] .mission-point::after { animation: none; }
+  .relic-transmission[open][data-ready] .relic-signal,
+  .relic-transmission[open][data-ready] .relic-signal::after { animation: none; }
+}

@@ -1,26 +1,9 @@
-:root {
-  color-scheme: dark;
-  --ink: #10152b;
-  --cream: #fff0cf;
-  --muted: #b7c7e9;
-  --mint: #a7f8d5;
-  --gold: #ffd08b;
-  font: 100%/1.45 system-ui, sans-serif;
-}
-
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-:focus-visible { outline: 3px solid var(--cream); outline-offset: 5px; }
-
-html, body { min-width: 0; min-height: 100%; margin: 0; }
-body {
+.mission-intro {
   min-height: 100svh;
-  color: var(--cream);
-  background: #050914;
 }
-button { font: inherit; }
 
-.mission-intro { min-height: 100svh; }
+.mission-intro :focus-visible { outline-offset: 5px; }
+
 .mission-briefing {
   position: fixed;
   z-index: 1;
@@ -31,6 +14,7 @@ button { font: inherit; }
   padding: clamp(1.25rem, 5vw, 4rem);
   background: #050914;
   isolation: isolate;
+  touch-action: manipulation;
 }
 .mission-briefing::before, .mission-briefing::after {
   position: absolute;
@@ -60,7 +44,6 @@ button { font: inherit; }
   left: 50%;
   width: min(85vw, 34rem);
   aspect-ratio: 1;
-  opacity: .18;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -73,13 +56,14 @@ button { font: inherit; }
   inset: 8%;
   border: 1px solid #a7c7f080;
   box-shadow: 0 0 1.5rem #a7c7f020;
+  opacity: .18;
   transform: rotateX(68deg) rotate(-20deg);
   animation: orbit-drift 12s linear infinite;
 }
 .briefing-orbit__planet {
   inset: 23%;
-  background: radial-gradient(circle at 34% 30%, #a7f8d5, #5275a2 42%, #172443 75%);
-  box-shadow: inset -1.5rem -1rem 2rem #080c1dbb, 0 0 3rem #75b8ff32;
+  background: radial-gradient(circle at 34% 30%, #233e48, #172842 42%, #0b1429 75%);
+  box-shadow: inset -1.5rem -1rem 2rem #080c1dbb, 0 0 3rem #75b8ff12;
   animation: planet-pulse 4.8s ease-in-out infinite;
 }
 
@@ -87,63 +71,49 @@ button { font: inherit; }
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  width: min(100%, 48rem);
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(100%, 56rem);
   height: min(94svh, 52rem);
   padding: clamp(1.1rem, 3.5vh, 2rem) clamp(1rem, 4vw, 2.5rem);
   transform-style: preserve-3d;
   transition: transform 950ms cubic-bezier(.16, 1, .3, 1), opacity 550ms ease;
 }
-.briefing-eyebrow {
-  position: relative;
-  z-index: 2;
-  margin: 0;
-  color: var(--mint);
-  font-size: .76rem;
-  font-weight: 850;
-  letter-spacing: .14em;
-  text-align: center;
-  text-shadow: 0 1px 8px #000;
-  text-transform: uppercase;
-}
-.briefing-eyebrow span { color: var(--gold); }
 .briefing-crawl {
   position: relative;
   z-index: 1;
   min-height: 0;
   overflow: hidden;
-  perspective: 420px;
+  container-type: size;
+  perspective: 520px;
   perspective-origin: 50% 100%;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 80%, transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 80%, transparent 100%);
 }
 .briefing-crawl__text {
-  width: min(100%, 35rem);
+  width: min(100%, 43rem);
   margin: 0 auto;
   color: #ffd76a;
-  font-size: clamp(1.05rem, 2.4vw, 1.45rem);
+  font-size: clamp(1.125rem, 2.8vw, 1.65rem);
   font-weight: 650;
-  line-height: 1.75;
+  line-height: 1.6;
   text-align: center;
   text-shadow: 0 0 14px #f6bd4850;
-  transform: rotateX(24deg) translateY(20%);
   transform-origin: 50% 100%;
-  animation: opening-crawl 28s linear both;
+  animation: opening-crawl 28s linear infinite;
 }
 .briefing-crawl__text h1 {
   margin: 0 0 1.5rem;
   color: #ffd76a;
-  font-size: clamp(3rem, 10vw, 5.2rem);
+  font-size: clamp(3.5rem, 11vw, 6.25rem);
   letter-spacing: .03em;
   line-height: .96;
-  text-transform: uppercase;
   text-shadow: 0 0 22px #ffc94a55;
 }
 .briefing-crawl__text h1 span { color: #ffe69b; }
 .briefing-crawl__text p { margin: 0 0 1.5rem; }
 .briefing-crawl__text .briefing-crawl__lead {
   margin: 0 auto 2rem;
-  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-size: clamp(1.4rem, 3.4vw, 2rem);
   font-weight: 850;
   letter-spacing: .035em;
   text-transform: uppercase;
@@ -157,7 +127,7 @@ button { font: inherit; }
 .briefing-crawl__text .briefing-crawl__crew { font-weight: 800; line-height: 1.9; }
 .briefing-crawl__text .briefing-crawl__closing {
   margin-top: 2.5rem;
-  font-size: clamp(1.2rem, 3vw, 1.75rem);
+  font-size: clamp(1.35rem, 3.4vw, 2rem);
   font-weight: 900;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -183,8 +153,8 @@ button { font: inherit; }
   align-items: center;
   justify-content: space-between;
   gap: .65rem;
-  width: min(100%, 22rem);
-  min-height: 3.65rem;
+  width: min(100%, 24rem);
+  min-height: 3.85rem;
   padding: .8rem 1.15rem .8rem 1.35rem;
   overflow: hidden;
   border: 1px solid #e8c66f;
@@ -255,8 +225,8 @@ button { font: inherit; }
 .mission-briefing.is-launching .launch-button { transform: scale(.94); filter: brightness(1.2); }
 
 @keyframes opening-crawl {
-  0% { transform: rotateX(24deg) translateY(20%); }
-  100% { transform: rotateX(24deg) translateY(-175%); }
+  from { transform: translate3d(0, calc(100cqh + 1rem), 0) rotateX(24deg); }
+  to { transform: translate3d(0, calc(-100% - 50cqh - 1.5rem), -260px) rotateX(24deg); }
 }
 @keyframes crawl-star-drift { to { transform: translateY(12%); } }
 @keyframes launch-control-reveal { to { visibility: visible; opacity: 1; transform: translateY(0); } }
@@ -272,27 +242,29 @@ button { font: inherit; }
 }
 @keyframes planet-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.045; } }
 @keyframes planet-launch {
-  0% { transform: scale(1); opacity: .18; filter: blur(0); }
-  55% { transform: scale(1.14); opacity: .8; filter: blur(0); }
-  82% { transform: scale(.72); opacity: .45; filter: blur(2px); }
+  0% { transform: scale(1); }
+  55% { transform: scale(1.14); filter: brightness(1.6); }
+  82% { transform: scale(.72); opacity: 1; filter: blur(2px); }
   100% { transform: scale(.04); opacity: 0; filter: blur(10px); }
 }
 
 @media (max-width: 35rem) {
   .briefing-shell { height: min(96svh, 52rem); padding-inline: .8rem; }
-  .briefing-crawl__text { font-size: 1rem; }
-  .briefing-eyebrow { font-size: .62rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mission-briefing::before, .briefing-orbit__ring, .briefing-orbit__planet { animation: none; }
-  .briefing-crawl { overflow-y: auto; perspective: none; -webkit-mask-image: none; mask-image: none; }
-  .briefing-crawl__text { transform: none; animation: none; }
+  .mission-intro:not([data-force-motion="true"]) .briefing-crawl {
+    overflow-y: auto;
+    perspective: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .mission-intro:not([data-force-motion="true"]) .briefing-crawl__text { animation: none; }
   .briefing-shell, .launch-button, .launch-button::before, .launch-button__arrow { transition: none; }
   .mission-briefing.is-launching { animation-duration: 1ms; }
   .mission-briefing.is-launching .briefing-shell { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-force-motion="true"] .briefing-crawl__text { transform: rotateX(24deg) translateY(20%); animation: opening-crawl 28s linear both; }
   [data-force-motion="true"] .mission-briefing.is-launching { animation-duration: 1120ms; }
   [data-force-motion="true"] .mission-briefing.is-launching .briefing-shell { transform: translateY(-7vh) scale(.08) rotate(720deg) rotateX(18deg); transition-duration: 930ms; }
   [data-force-motion="true"] .mission-briefing.is-launching .briefing-orbit__ring { animation: orbit-launch 900ms cubic-bezier(.3, 0, .9, .3) both; }

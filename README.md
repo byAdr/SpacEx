@@ -1,10 +1,10 @@
-# Mission Namib — écran d’introduction
+# Mission SpacEx
 
-Ce dépôt contient uniquement l’écran d’introduction de Mission Namib. Il présente le projet et son équipage dans un générique spatial, puis émet un événement au lancement. Le site de démonstration n’inclut pas la page d’accueil qui doit recevoir le visiteur.
+Exploration interactive pour la Nuit de l’Info 2026. Après le briefing de lancement, le vaisseau arrive directement en orbite autour de la Terre (`#/espace`). Explorez les points de mission ou choisissez l’ISS ou la Lune pour lancer un saut en hyperespace.
 
-## Lancer la démonstration
+## Démarrer
 
-Prérequis : Node.js 24 et PHP 8.3 ou ultérieur.
+Utilisez Node.js 24 LTS et PHP 8.3 ou ultérieur.
 
 ```sh
 npm ci
@@ -12,30 +12,59 @@ npm run build
 php -S 127.0.0.1:8000 -t public
 ```
 
-Ouvrir <http://127.0.0.1:8000/>. Le navigateur affiche l’intro à la première visite et mémorise ce passage dans `localStorage`. Pour forcer l’intro à des fins de test, ouvrir <http://127.0.0.1:8000/?intro=1>. Le bouton apparaît après 10 secondes. Le lancement ferme l’intro et émet `missionnamib:launch`.
+Ouvrez http://127.0.0.1:8000/. Sous PowerShell, utilisez `npm.cmd` si nécessaire. Pour reconstruire le front pendant que PHP tourne, lancez `npm run build:watch` dans un second terminal. En déploiement, servez `public/` avec PHP et incluez les fichiers produits par Vite.
 
-## Intégrer l’intro dans un autre site
+## Périmètre et structure pour les assistants IA
 
-À l’autre IA : commence par lire la structure et le point d’entrée du site cible. Garde sa page d’accueil, son routage et ses styles existants. Intègre seulement le composant d’introduction et connecte son événement de lancement au mécanisme déjà utilisé par le site pour afficher la page d’accueil.
+Le briefing de `Maxime-Dev` s’affiche à chaque ouverture de l’adresse `/` et lors d’une actualisation (F5 ou Ctrl+F5). Le bouton « Lancer la mission » apparaît après dix secondes ou immédiatement au double-clic dans le générique. L’événement `missionspacex:launch` révèle la scène spatiale et démarre son chargement. Le lien `/?intro=1` permet aussi de rejouer le générique.
 
-### Fichiers à réutiliser
+Le chargement Litha Espresso de `evandev` s’affiche au clic sur « Lancer la mission » puis à l’ouverture du Namib, du poste d’analyse de l’ISS ou de la base lunaire. Le café se termine par une dissipation en fumée. Les sauts orbitaux et la transmission de Chartres s’affichent directement.
 
-- `src/features/intro/view.php` : balisage de l’écran, texte du générique et bouton de lancement. Si le site cible n’utilise pas PHP, transpose ce balisage dans son système de composants.
-- `src/features/intro/view.css` : champ d’étoiles, défilement en perspective, bouton, planète, iris de fermeture et adaptations au mouvement réduit.
-- `src/features/intro/index.js` : délai du bouton, mémorisation de la première visite, déclenchement de l’animation et émission de l’événement `missionnamib:launch`.
-- `src/main.js` : exemple minimal qui importe le contrôleur et la feuille de style, puis monte l’intro depuis `[data-mission-intro]`.
+Les destinations et les points de mission sont accessibles au clavier et aux lecteurs d’écran.
 
-### Contrat de lancement
+| Chemin | Responsabilité |
+| --- | --- |
+| `public/index.php`, `app/assets.php`, `app/layout.php` | Servir le document PHP, lire le manifeste Vite et inclure la vue d’exploration. |
+| `src/main.js` | Monter l’intro, puis révéler et monter l’exploration au lancement. |
+| `src/features/intro/` | Balisage, styles et contrôleur du briefing de lancement. |
+| `src/features/litha-loader/`, `packages/litha-loader/` | Écran Litha, animation et ressources fournies dans `evandev`. |
+| `src/features/exploration/view.php` | Afficher les destinations, les points de mission, le lien GitHub et la relance en cas d’erreur. |
+| `src/features/exploration/index.js` | Charger le moteur à la demande, synchroniser les liens et ouvrir les missions et la transmission. |
+| `public/namib/`, `public/iss/`, `public/lune/` | Pages blanches accessibles depuis les points de mission. |
+| `src/features/exploration/view.css` | Dessiner le fond spatial et le voile d’hyperespace. |
+| `src/scene/orbit.js` | Charger les modèles et animer le vaisseau, les étoiles en profondeur et l’approche. |
+| `src/scene/orbit.test.js` | Vérifier les modèles, l’ordre des destinations et les phases du vol. |
+| `Assets/earth.glb`, `Assets/moon.fbx`, `Assets/spaceship.obj` | Modèles low poly copiés par Vite grâce aux imports `?url`. |
+| `public/media/chartres-relic.jpg` | Copie web de la photo d’équipe `EasterEgg/Team.jpg`, projetée en hologramme à Chartres. |
 
-Le contrôleur dispatch un événement DOM `missionnamib:launch` après la fin de l’animation. Le conteneur de l’intro est la cible de l’événement et celui-ci remonte dans le DOM. Le site d’accueil peut écouter cet événement sur un ancêtre commun et révéler sa page à ce moment-là :
+### Contrats à préserver
 
-```js
-const site = document.querySelector('#site');
-site.addEventListener('missionnamib:launch', () => {
-  document.querySelector('#homepage').hidden = false;
-});
+- `mountOrbit({ viewport, signal, onContextLost, onFrame, reducedMotion })` fournit `aimAt(ids)` pour cadrer les destinations et `navigate(id, onward, immediate, onDone)` pour effectuer le saut. `onward` indique les destinations cliquables depuis l’orbite. `onFrame` projette les destinations et les repères 3D sur leurs contrôles HTML.
+- Quand une destination visible est choisie, la caméra s’aligne depuis la vue courante. Les traînées suivent cet axe jusqu’au freinage, puis la caméra reprend le cadrage d’orbite.
+- `prefers-reduced-motion` rend les arrivées immédiates et garde le vaisseau, les étoiles et les astres immobiles. Le moteur met son rendu en pause quand l’onglet est masqué.
+- La vue propose « Réessayer » si WebGL ou un modèle échoue. L’annulation arrête les téléchargements et libère le moteur, le contexte et les modèles.
+- Les liens directs `#/espace`, `#/iss` et `#/lune` ouvrent les vues orbitales. Les anciens liens orbitaux `#/camp` redirigent vers `#/espace`. En cas d’échec de la 3D, les destinations et les points de mission restent utilisables.
+- Le chargeur bloque les commandes pendant le café puis libère la vue après le fondu. En mode mouvement réduit, le fondu reste court et la fumée est masquée.
+- Conserver les modèles fournis dans `Assets/`. Régler la taille, l’orientation et l’éclairage dans le moteur. Ajouter les effets décoratifs dans le CSS.
+
+Le modèle de la Terre est fourni par Konstantin Keller sous licence CC BY 4.0. Il est cadré, mis à l’échelle et éclairé par le moteur. Les tailles, le relief et les distances sont stylisés. [Low Poly Earth](https://sketchfab.com/3d-models/low-poly-earth-c99483d5e2a94ca8b4f3579145584beb), [licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Sur la Terre stylisée, le repère du Namib indique le camp de Sesriem et celui de Chartres indique la cathédrale. La rotation de la Terre garde ces deux repères dans le secteur observé. [Namibia Wildlife Resorts, fiche de Sesriem](https://www.nwr.com.na/icheephu/2024/07/NWR-Fact-Sheets-2024.pdf#page=16), [UNESCO, cathédrale de Chartres](https://whc.unesco.org/fr/list/081/cartes/)
+
+Le vaisseau `Lo_poly_Spaceship_01` est une création de Liz Reddington sous licence CC BY 3.0. Le moteur adapte son échelle, son orientation et ses couleurs. [Liz Reddington sur Poly Pizza](https://poly.pizza/u/Liz%20Reddington), [licence CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+Le lien vers le dépôt utilise le pictogramme GitHub. [Octicons de GitHub](https://github.com/primer/octicons/blob/main/icons/mark-github-24.svg)
+
+## Vérifier un changement
+
+```sh
+npm run lint
+npm test
+npm run build
+php -l public/index.php
+php -l app/assets.php
+php -l app/layout.php
+php -l src/features/exploration/view.php
 ```
 
-Dans le balisage du site cible, masque la page d’accueil au départ (`hidden` ou une classe CSS) et place l’intro avant elle. Ne supprime pas le contenu du site cible. Si l’intro doit s’afficher à chaque chargement, enlève ou adapte la clé `mission-namib-intro-seen` dans `index.js`. Pour conserver l’affichage une seule fois par navigateur, garde cette mémorisation. Le paramètre `?intro=1` sert à rejouer le générique pendant l’intégration.
-
-Le lancement respecte `prefers-reduced-motion`. En mode test `?intro=1`, les animations peuvent être forcées afin de vérifier la transition. Le bouton apparaît après 10 secondes et la présentation défile sur 28 secondes.
+Dans le navigateur, vérifiez le choix initial entre la Terre et la Lune, les trois vues orbitales, les deux repères terrestres et le chargement de l’image de Chartres. Faites la recette à la souris, au clavier ou au toucher. Vérifiez le mouvement réduit et le parcours de secours sans WebGL.
