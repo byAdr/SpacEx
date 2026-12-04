@@ -7,6 +7,7 @@
     { "id": "suit", "label": "Gonfler la combinaison", "zone": "suit" },
     { "id": "solar", "label": "Orienter le panneau solaire", "zone": "solar" },
     { "id": "leak", "label": "Colmater la fuite de l’habitat", "zone": "habitat" },
+    { "id": "meteor", "label": "Réparer la serre après la micrométéorite", "zone": "greenhouse" },
     { "id": "antenna", "label": "Pointer l’antenne vers la Terre", "zone": "antenna" },
     { "id": "samples", "label": "Trier les échantillons", "zone": "samples" },
     { "id": "protocol", "label": "Vérification du protocole ISS", "zone": "antenna" },

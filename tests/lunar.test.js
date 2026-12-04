@@ -104,3 +104,37 @@ describe('tirage des valeurs lunaires', () => {
     }
   });
 });
+
+describe('décor lunaire', () => {
+  it('tire le même paysage avec la même graine, sans toucher les zones de jeu', async () => {
+    const { boulderSpots, craterField } = await import('../src/scene/moonDecor.js');
+    const { createRandom } = await import('../src/features/moon/scenario.js');
+    const clear = [[0, 0, 3], [3.6, -2.7, 1.8]];
+    const a = craterField(createRandom('42:decor'), clear);
+    const b = craterField(createRandom('42:decor'), clear);
+    expect(a).toEqual(b);
+    expect(craterField(createRandom('43:decor'), clear)).not.toEqual(a);
+    for (const [x, z, radius] of a) for (const [cx, cz, room] of clear) expect(Math.hypot(x - cx, z - cz)).toBeGreaterThan(radius + room);
+    const spots = boulderSpots(createRandom('42:decor'), clear);
+    expect(spots.length).toBeGreaterThan(30);
+    for (const spot of spots) for (const [cx, cz, room] of clear) expect(Math.hypot(spot.x - cx, spot.z - cz)).toBeGreaterThan(room);
+  });
+});
+
+describe('micrométéorite', () => {
+  it('perce un ou deux points différents du dôme, toujours le même tirage pour une graine', async () => {
+    const { DOME_POINTS, meteorSetup } = await import('../src/features/moon/scenario.js');
+    let doubles = 0;
+    for (let seed = 0; seed < 200; seed += 1) {
+      const { holes } = meteorSetup(createRandom(`${seed}:meteor`));
+      expect(holes.length === 1 || holes.length === 2).toBe(true);
+      holes.forEach((hole) => expect(hole >= 0 && hole < DOME_POINTS).toBe(true));
+      if (holes.length === 2) {
+        doubles += 1;
+        expect(holes[0]).not.toBe(holes[1]);
+      }
+      expect(meteorSetup(createRandom(`${seed}:meteor`))).toEqual({ holes });
+    }
+    expect(doubles).toBeGreaterThan(40);
+  });
+});

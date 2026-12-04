@@ -1,6 +1,6 @@
-import { anchor, holdable, keys, spot } from '../camp/games.js';
+import { anchor, holdable, keys, spot } from './ui.js';
 import {
-  beaconDelay, createRandom, earthSetup, leakPoint, relaySetup, rocks, ROCK_TYPES, solarOutput, solarSetup, SUIT_LEAKS, suitLeak,
+  beaconDelay, createRandom, DOME_POINTS, earthSetup, leakPoint, meteorSetup, relaySetup, rocks, ROCK_TYPES, solarOutput, solarSetup, SUIT_LEAKS, suitLeak,
 } from './scenario.js';
 
 // Mini-jeux de la base lunaire. Même principe que le camp : chaque action est une bulle accrochée
@@ -364,6 +364,159 @@ export function leak(onWin, world, { random = createRandom('demo') }) {
   return box;
 }
 
+// 4. Micrométéorite : un grain de poussière perce le dôme de la serre. Repérer le trou qui givre,
+// maintenir la rustine le temps que la résine prenne, avant que les plantes ne manquent d'air.
+export function meteor(onWin, world, { random = createRandom('demo') }) {
+  const { holes } = meteorSetup(random);
+  const { box, message } = frame(
+    world.has3D?.()
+      ? 'Une micrométéorite arrive sur la serre ! Touchez le point du dôme qui souffle et givre, puis maintenez la rustine jusqu’à ce que la résine prenne.'
+      : 'Une micrométéorite a percé la serre. Touchez le point qui givre, puis maintenez la rustine jusqu’à ce que la résine prenne.',
+    'Sans atmosphère pour les freiner, les micrométéorites frappent la Lune à plus de 20 km/s. L’air qui s’échappe dans le vide se refroidit d’un coup : le trou se couvre de givre.',
+  );
+  const clock = timers();
+  let pressure = 101.3;
+  let errors = 0;
+  let hit = 0;
+  let phase = 'wait';
+  let progress = 0;
+  let suffered = false;
+  let started = false;
+  let leakTimer;
+  let setTimer;
+  const sealed = [];
+  const readout = element('p', '', 'moon-readout');
+  const health = () => Math.max(0, Math.min(1, (pressure - 78) / 23.3));
+  const hole = () => holes[hit];
+  const sync = () => world.dome?.({
+    leak: phase === 'find' || phase === 'seal' ? hole() : null,
+    sealed: [...sealed],
+    seal: phase === 'seal' ? { index: hole(), progress } : null,
+    health: health(),
+  });
+  const show = () => {
+    const plants = health() > 0.8 ? 'en forme' : health() > 0.45 ? 'fatiguées' : 'en danger';
+    readout.textContent = `Pression de la serre : ${decimal(pressure)} kPa · Plantes : ${plants}`;
+    sync();
+  };
+  const points = Array.from({ length: DOME_POINTS }, (_, index) => {
+    const chip = spot(`dome-${index}`, '🔍', '', () => tap(index));
+    chip.wrap.classList.add('is-compact');
+    return { spot: chip, at: `dome-${index}`, color: '#cfe8ff' };
+  });
+  const seal = spot('dome-seal', '🩹', 'Maintenir la rustine');
+  const sealSpot = { spot: seal, at: 'dome-0', color: '#79dfc8', offset: [0, -46] };
+  seal.wrap.hidden = true;
+  const visible = () => (phase === 'find' ? points : phase === 'seal' ? [sealSpot] : []);
+  const place = () => {
+    points.forEach(({ spot: chip }) => { chip.wrap.hidden = phase !== 'find'; });
+    anchor(world, visible());
+  };
+  function impact() {
+    phase = 'wait';
+    message.textContent = hit === 0 ? 'Alerte : impact de micrométéorite imminent !' : 'Encore un impact ! Une deuxième micrométéorite arrive…';
+    world.meteor?.(hole());
+    clock.after(reduced() ? 50 : 900, () => {
+      phase = 'find';
+      message.textContent = 'Le dôme est percé, l’air s’échappe ! Touchez le point qui souffle et givre.';
+      clock.clear(leakTimer);
+      leakTimer = clock.every(200, () => {
+        pressure = Math.max(70, pressure - 0.18);
+        if (pressure < 86 && !suffered) {
+          suffered = true;
+          errors += 1;
+          message.textContent = 'Les plantes manquent d’air : faites vite !';
+        }
+        show();
+      });
+      place();
+      show();
+    });
+  }
+  function tap(index) {
+    if (phase !== 'find') return;
+    const chip = points[index].spot;
+    if (index !== hole()) {
+      errors += 1;
+      chip.flash('bad');
+      world.burst?.(chip.id, false);
+      message.textContent = 'Pas de givre ici : cherchez le point qui souffle.';
+      return;
+    }
+    chip.flash('good');
+    phase = 'seal';
+    progress = 0;
+    sealSpot.at = `dome-${index}`;
+    seal.wrap.hidden = false;
+    seal.set('🩹', 'Maintenir la rustine');
+    seal.progress(0);
+    message.textContent = 'Trou trouvé ! Maintenez la rustine appuyée : la résine doit prendre.';
+    place();
+    show();
+  }
+  holdable(seal.button, () => {
+    if (phase !== 'seal') return;
+    clock.clear(setTimer);
+    setTimer = clock.every(60, () => {
+      progress = Math.min(1, progress + 0.028);
+      seal.progress(progress);
+      sync();
+      if (progress < 1) return;
+      clock.clear(setTimer);
+      sealed.push(hole());
+      clock.clear(leakTimer);
+      seal.wrap.hidden = true;
+      world.burst?.(seal.id, true);
+      hit += 1;
+      if (hit < holes.length) {
+        phase = 'wait';
+        show();
+        place();
+        message.textContent = 'Rustine posée. Attention, le radar signale un autre grain !';
+        clock.after(1500, impact);
+        return;
+      }
+      phase = 'refill';
+      show();
+      place();
+      message.textContent = 'Serre étanche : les réserves d’air remettent la pression.';
+      const refill = clock.every(80, () => {
+        pressure = Math.min(101.3, pressure + 0.6);
+        show();
+        if (pressure < 101.3) return;
+        clock.clear(refill);
+        message.textContent = 'Pression rétablie : les plantes sont sauvées.';
+        onWin(stars(errors));
+      });
+    });
+  }, () => {
+    clock.clear(setTimer);
+    if (phase !== 'seal' || progress >= 1) return;
+    message.textContent = 'Relâchée trop tôt : la résine n’a pas pris. Maintenez plus longtemps.';
+    // La résine pas encore prise se décolle peu à peu.
+    setTimer = clock.every(60, () => {
+      progress = Math.max(0, progress - 0.02);
+      seal.progress(progress);
+      sync();
+      if (progress === 0) clock.clear(setTimer);
+    });
+  });
+  box.activate = () => {
+    place();
+    sync();
+    if (started) return;
+    started = true;
+    clock.after(reduced() ? 50 : 1200, impact);
+  };
+  const grid = element('div', '', 'moon-points');
+  grid.append(...points.map((_, index) => action(`Point ${index + 1}`, () => tap(index), 'camp-button camp-button-soft')));
+  points.forEach(({ spot: chip }) => { chip.wrap.hidden = true; });
+  show();
+  message.textContent = 'Surveillance du ciel…';
+  box.append(readout, spots([...points, sealSpot]), message, keys(world, grid, element('p', 'Tabulation jusqu’à la rustine, puis gardez Espace ou Entrée enfoncé.', 'camp-hint')));
+  return box;
+}
+
 // Écho radio : un message vers la Terre revient après l'aller-retour à la vitesse de la lumière.
 function echo({ world, seconds, to = 'earth', chip, message, clock, onEcho, onJam }) {
   let waiting = null;
@@ -481,7 +634,7 @@ export function antenna(onWin, world, { random = createRandom('demo'), data }) {
   return box;
 }
 
-// 5. Échantillons : glisser chaque roche dans le bon bac ; le robot QrX16 vient la vérifier.
+// 5. Échantillons : glisser chaque roche vers le bon bac ; le rover va la chercher.
 export function samples(onWin, world, { random = createRandom('demo') }) {
   const list = rocks(random).map((rock) => ({ ...rock, color: ROCK_TYPES[rock.type].color }));
   const { box, message } = frame(
@@ -491,6 +644,7 @@ export function samples(onWin, world, { random = createRandom('demo') }) {
   const binOf = { basalt: 'bin-basalt', anorthosite: 'bin-anorthosite' };
   const sorted = new Map();
   let errors = 0;
+  let finished = false;
   const count = (bin) => [...sorted.values()].filter((value) => value === bin).length;
   const binChips = {
     'bin-basalt': spot('bin-basalt', '⬛', ''),
@@ -515,14 +669,24 @@ export function samples(onWin, world, { random = createRandom('demo') }) {
       return false;
     }
     sorted.set(id, bin);
-    world.store?.(id, bin, count(bin) - 1);
+    const delivered = world.store?.(id, bin, count(bin) - 1);
     chip.wrap.hidden = true;
-    message.textContent = `${ROCK_TYPES[rock.type].label} rangé : le robot QrX16 l’étiquette.`;
+    message.textContent = world.has3D?.()
+      ? `${ROCK_TYPES[rock.type].label} : bon bac ! Le rover part la chercher.`
+      : `${ROCK_TYPES[rock.type].label} rangé dans le bon bac.`;
     showBins();
     if (sorted.size === list.length) {
       world.gesture?.(null);
       anchor(world, bins);
-      onWin(stars(errors));
+      // On attend que le rover ait déposé la dernière roche (au plus 15 s) avant de valider.
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        message.textContent = 'Toutes les roches sont dans leur bac, le rover a fini sa tournée.';
+        onWin(stars(errors));
+      };
+      Promise.resolve(delivered).then(finish);
+      setTimeout(finish, 15000);
     } else {
       anchor(world, [...bins, ...rockSpots.filter(({ spot: item }) => !item.wrap.hidden)]);
     }
@@ -544,7 +708,11 @@ export function samples(onWin, world, { random = createRandom('demo') }) {
   const bins = Object.entries(binChips).map(([id, chip]) => ({ spot: chip, at: id, color: '#79dfc8', offset: [0, 48], flat: true }));
   box.activate = () => {
     world.rocks?.(list.map((rock) => ({ ...rock })));
-    sorted.forEach((bin, id) => world.store?.(id, bin, 0));
+    const placed = {};
+    sorted.forEach((bin, id) => {
+      placed[bin] = (placed[bin] ?? -1) + 1;
+      world.store?.(id, bin, placed[bin], true);
+    });
     anchor(world, [...bins, ...rockSpots.filter(({ spot: item }) => !item.wrap.hidden)]);
     world.gesture?.({
       mode: 'drag',

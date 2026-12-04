@@ -4,7 +4,7 @@ import {
 } from 'three';
 
 // Modèles low poly générés dans le moteur : ils ne pèsent rien au téléchargement.
-// Chaque modèle peut être remplacé par un GLB du dossier Assets/lune/ (voir moon.js).
+// Certains sont remplacés par les GLB du dossier Assets/ dès qu'ils sont chargés (voir moon.js).
 
 const cache = new Map();
 export function solid(color, extra = {}) {
@@ -116,7 +116,11 @@ export function antenna() {
     const angle = (i / 3) * Math.PI * 2;
     group.add(mesh(new CylinderGeometry(0.04, 0.05, 0.9, 5), '#6c7590', [Math.sin(angle) * 0.28, 0.4, Math.cos(angle) * 0.28], [Math.cos(angle) * 0.35, 0, -Math.sin(angle) * 0.35]));
   }
-  group.add(mesh(new CylinderGeometry(0.07, 0.09, 1.5, 6), '#8a93a8', [0, 1.0, 0]));
+  // Moyeu au sommet du trépied : le mât (généré ou celui du GLB) s'y emboîte.
+  group.add(mesh(new CylinderGeometry(0.16, 0.2, 0.18, 8), '#6c7590', [0, 0.82, 0]));
+  const mast = mesh(new CylinderGeometry(0.07, 0.09, 1.5, 6), '#8a93a8', [0, 1.0, 0]);
+  mast.name = 'mast';
+  group.add(mast);
   const head = new Group();
   head.name = 'dish';
   head.position.y = 1.85;
@@ -179,14 +183,22 @@ export function lander() {
   return group;
 }
 
-// Rover lunaire garé, pur décor.
+// Rover lunaire : il va chercher les roches et les rapporte aux bacs. Il avance vers +x.
 export function rover() {
   const group = new Group();
+  // Benne arrière où il dépose la roche ramassée.
+  for (const [x, z, w, d] of [[0.62, 0, 0.05, 0.8], [0.15, -0.4, 0.95, 0.05], [0.15, 0.4, 0.95, 0.05]]) group.add(mesh(new BoxGeometry(w, 0.16, d), ORANGE, [x, 0.58, z]));
   group.add(mesh(new BoxGeometry(1.5, 0.12, 0.9), '#9aa3b8', [0, 0.45, 0]));
   group.add(mesh(new BoxGeometry(0.5, 0.3, 0.5), WHITE, [-0.3, 0.65, 0]));
   group.add(mesh(new CylinderGeometry(0.02, 0.02, 0.6, 4), DARK, [0.5, 0.8, 0.3]));
   group.add(mesh(new CircleGeometry(0.2, 8), solid(WHITE, { side: DoubleSide }), [0.5, 1.1, 0.3], [0, 0.6, 0]));
-  for (const x of [-0.6, 0.6]) for (const z of [-0.5, 0.5]) group.add(mesh(new CylinderGeometry(0.25, 0.25, 0.16, 10), '#3a4566', [x, 0.25, z], [Math.PI / 2, 0, 0]));
+  for (const x of [-0.6, 0.6]) {
+    for (const z of [-0.5, 0.5]) {
+      const wheel = mesh(new CylinderGeometry(0.25, 0.25, 0.16, 10), '#3a4566', [x, 0.25, z], [Math.PI / 2, 0, 0]);
+      wheel.name = 'wheel';
+      group.add(wheel);
+    }
+  }
   return group;
 }
 
@@ -218,15 +230,6 @@ export function relaySatellite() {
   const group = new Group();
   group.add(new Mesh(new BoxGeometry(0.6, 0.6, 0.6), new MeshBasicMaterial({ color: '#f6f4ed' })));
   for (const side of [-1, 1]) group.add(new Mesh(new BoxGeometry(1.4, 0.04, 0.5), new MeshBasicMaterial({ color: '#4a7fc4' })).translateX(side * 1.05));
-  return group;
-}
-
-// Robot de secours si le modèle du camp ne se charge pas.
-export function robotFallback() {
-  const group = new Group();
-  group.add(mesh(new BoxGeometry(0.8, 0.4, 0.6), WHITE, [0, 0.4, 0]));
-  group.add(mesh(new BoxGeometry(0.3, 0.25, 0.25), ORANGE, [0, 0.72, 0.1]));
-  for (const x of [-0.42, 0.42]) for (const z of [-0.22, 0.22]) group.add(mesh(new CylinderGeometry(0.14, 0.14, 0.1, 8), DARK, [x, 0.16, z], [0, 0, Math.PI / 2]));
   return group;
 }
 

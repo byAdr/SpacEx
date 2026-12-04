@@ -1,8 +1,8 @@
 import data from '../../data/moon.json';
 import { launchBlockers, missionReport, resolveProtocol } from '../../mission/lunar.js';
 import { createMoonStore, readShared } from '../../mission/moonStore.js';
-import { anchor, spot } from '../camp/games.js';
-import { antenna, leak, protocolCheck, samples, solar, suit } from './games.js';
+import { anchor, spot } from './ui.js';
+import { antenna, leak, meteor, protocolCheck, samples, solar, suit } from './games.js';
 import { createRandom, seedFrom } from './scenario.js';
 
 function browserStorage() {
@@ -25,15 +25,16 @@ const ZONES = {
   suit: 'Combinaison',
   solar: 'Panneau',
   habitat: 'Habitat',
+  greenhouse: 'Serre',
   antenna: 'Antenne',
   samples: 'Échantillons',
   lander: 'Module',
 };
-const GAMES = { suit, solar, leak, antenna, samples, protocol: protocolCheck };
+const GAMES = { suit, solar, leak, meteor, antenna, samples, protocol: protocolCheck };
 
 export const idleWorld = {
   gesture() {}, targets() {}, focus() {}, burst() {}, celebrate() {}, suit() {}, puff() {}, panel() {}, dish() {}, pulse() {},
-  leak() {}, patch() {}, beacon() {}, relay() {}, rocks() {}, store() {}, bounceRock() {}, reset() {},
+  leak() {}, patch() {}, dome() {}, meteor() {}, beacon() {}, relay() {}, rocks() {}, store() {}, bounceRock() {}, reset() {},
   launch(done) { done(); },
   has3D: () => false,
 };
@@ -242,8 +243,11 @@ export function createFlow(root, { world = idleWorld, protocolOption, onFinish =
           store.launch();
           announce.textContent = 'Décollage ! Cap sur l’orbite lunaire.';
           world.targets?.(null);
+          // Le panneau s'efface pendant le décollage : on voit la poussière soulevée au sol.
+          root.classList.add('is-launching');
           world.launch((() => {
             launching = false;
+            root.classList.remove('is-launching');
             render();
             showEnding();
             onFinish(store.get());
@@ -303,7 +307,7 @@ export function createFlow(root, { world = idleWorld, protocolOption, onFinish =
     onRestart();
     current = null;
     panel.hidden = true;
-    root.classList.remove('is-zoomed', 'is-ended');
+    root.classList.remove('is-zoomed', 'is-ended', 'is-launching');
     world.gesture?.(null);
     world.targets?.(null);
     world.focus?.(null);

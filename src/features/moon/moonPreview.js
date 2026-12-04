@@ -1,7 +1,7 @@
-import '../camp/camp.css';
+import './base.css';
 import './moon.css';
 import { createFlow } from './flow.js';
-import { createRandom, earthSetup, leakPoint, rocks, ROCK_TYPES, solarSetup } from './scenario.js';
+import { createRandom, earthSetup, leakPoint, meteorSetup, rocks, ROCK_TYPES, solarSetup } from './scenario.js';
 
 // Monte le niveau Lune dans parent. Mêmes contrats que le camp (voir README).
 // onBack : bouton « ← Retour » (absent si non fourni). onFinish : appelé après le décollage du module.
@@ -25,7 +25,7 @@ export function createMoon(parent, { onBack, onFinish = () => {}, backLabel = '�
       <p class="camp-note">Représentation hors échelle · valeurs simulées</p>
       <details class="camp-credits">
         <summary>Crédits et sources</summary>
-        <p>Modèles 3D : « Low Poly Earth » par Konstantin_Keller (<a href="https://sketchfab.com/3d-models/low-poly-earth-c99483d5e2a94ca8b4f3579145584beb" target="_blank" rel="noopener">Sketchfab</a>, CC BY 4.0) ; « Astronaut » par Poly by Google, « Antenna 1 » par Ryan Murray et « Rocketship » par jeremy (<a href="https://poly.pizza" target="_blank" rel="noopener">Poly Pizza</a>, CC BY 3.0) ; « Solar Panel Structure » par Quaternius (CC0). Habitat, rover, bacs et roches générés dans le moteur. Robot QrX16 : voir les crédits du camp.</p>
+        <p>Modèles 3D : « Low Poly Earth » par Konstantin_Keller (<a href="https://sketchfab.com/3d-models/low-poly-earth-c99483d5e2a94ca8b4f3579145584beb" target="_blank" rel="noopener">Sketchfab</a>, CC BY 4.0) ; « Astronaut » et « Sun » par Poly by Google, « Antenna 1 » par Ryan Murray, « Rocketship » par jeremy, « Rock » par Daniel Van Strien et « Rocks » par Don Carson (<a href="https://poly.pizza" target="_blank" rel="noopener">Poly Pizza</a>, CC BY 3.0) ; « Solar Panel Structure » par Quaternius (CC0). Habitat, rover, bacs, échantillons et mobilier du décor générés dans le moteur.</p>
         <p>Sources : NASA, <a href="https://science.nasa.gov/moon/" target="_blank" rel="noopener">la Lune</a> (distance, face cachée, mers et hautes terres) et <a href="https://www.nasa.gov/international-space-station/" target="_blank" rel="noopener">ISS</a>.</p>
         <p data-moon-seed></p>
       </details>
@@ -73,6 +73,8 @@ export function createMoon(parent, { onBack, onFinish = () => {}, backLabel = '�
     puff: now('puff'),
     pulse: now('pulse'),
     patch: now('patch'),
+    dome: send('dome'),
+    meteor: now('meteor'),
     store: now('store'),
     bounceRock: now('bounceRock'),
     reset: (...values) => {
@@ -102,12 +104,14 @@ export function createMoon(parent, { onBack, onFinish = () => {}, backLabel = '�
   const sun = solarSetup(createRandom(`${seed}:solar`));
   const earth = earthSetup(createRandom(`${seed}:antenna`));
   const leakAt = leakPoint(createRandom(`${seed}:leak`));
+  const domeHoles = meteorSetup(createRandom(`${seed}:meteor`)).holes;
   const rockList = rocks(createRandom(`${seed}:samples`)).map((rock) => ({ ...rock, color: ROCK_TYPES[rock.type].color }));
   function restore() {
     const { done } = flow.store.get();
     world.panel(done.solar ? sun.sun : sun.start, done.solar ? 100 : 0);
     world.dish(done.antenna ? earth.earth : earth.start, done.antenna ? 1 : 0);
     world.rocks(rockList);
+    world.dome({ sealed: done.meteor ? domeHoles : [] });
     if (!view) return;
     if (done.leak) view.patch(leakAt);
     if (done.samples) {
@@ -115,7 +119,7 @@ export function createMoon(parent, { onBack, onFinish = () => {}, backLabel = '�
       rockList.forEach((rock) => {
         const bin = rock.type === 'basalt' ? 'bin-basalt' : 'bin-anorthosite';
         counts[bin] = (counts[bin] ?? -1) + 1;
-        view.store(rock.id, bin, counts[bin]);
+        view.store(rock.id, bin, counts[bin], true);
       });
     }
   }
@@ -148,6 +152,7 @@ export function createMoon(parent, { onBack, onFinish = () => {}, backLabel = '�
       await mountMoon({
         viewport,
         signal: attempt.signal,
+        seed,
         sun: sun.sun,
         earth: earth.earth,
         onContextLost: fail,

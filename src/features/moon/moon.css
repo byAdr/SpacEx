@@ -53,3 +53,19 @@
 @media (prefers-reduced-motion: reduce) {
   .moon-ending, .moon-ending-card, .moon-ending .moon-report li, .moon-ending-stars { animation: none; }
 }
+
+/* Petits écrans : l'en-tête reste compact pour laisser voir le ciel, la Terre et la base. */
+@media (max-width: 45rem) {
+  .moon .camp-header { gap: 0.4rem 0.5rem; padding: 0.5rem 0.7rem; }
+  .moon .camp-header .camp-button { padding: 0.35rem 0.7rem; font-size: 0.85rem; }
+  .moon .camp-header > div > p { display: none; }
+  .moon .camp-header h1 { font-size: 1.1rem; }
+}
+@media (max-height: 30rem) {
+  .moon .camp-header > div > p { display: none; }
+  .moon-ending-card { padding: 1rem; }
+  .moon-ending-card h2 { font-size: 1.4rem; }
+}
+
+/* Décollage : panneau et bulles s'effacent pour laisser voir la fusée et la poussière. */
+.camp.is-launching .camp-panel, .camp.is-launching .camp-hotspots { opacity: 0; pointer-events: none; transition: opacity 500ms; }
