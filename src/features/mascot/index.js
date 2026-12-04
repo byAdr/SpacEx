@@ -48,6 +48,7 @@ export function mountMascot(root, actions = {}) {
 
   function present() {
     if (!active || presented === current || root.closest('[inert]')) return;
+    const firstMessage = !presented;
     presented = current;
     const pose = new URL(`robot-${current.pose}.webp`, artwork).href;
     if (avatar.src !== pose) avatar.src = pose;
@@ -57,7 +58,8 @@ export function mountMascot(root, actions = {}) {
 
     const key = current.id ?? current;
     const announce = shouldAnnounce(current, preferences, shown.has(key));
-    setOpen(announce);
+    const openByDefault = firstMessage && !preferences.minimized && !preferences.muted;
+    setOpen(openByDefault || !panel.hidden || announce);
     if (announce) {
       shown.add(key);
       announcement.textContent = `Compagnon de mission. ${current.text}`;

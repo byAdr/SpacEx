@@ -1,5 +1,5 @@
 import {
-  AmbientLight, Box3, BoxGeometry, CircleGeometry, DirectionalLight, Group,
+  AmbientLight, Box3, BoxGeometry, CircleGeometry, CubicBezierCurve3, DirectionalLight, Group,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Quaternion,
   Raycaster, Scene, Vector3, WebGLRenderer,
 } from 'three';
@@ -128,8 +128,21 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   const camera = new PerspectiveCamera(44, 1, 0.1, 150);
   let frame;
   let resize;
+  let boarding;
+
+  function cancelBoarding() {
+    if (!boarding) return;
+    boarding.resolve(null);
+    boarding = undefined;
+    camera.position.z = 0;
+    camera.near = 0.1;
+    camera.fov = 44;
+    camera.updateProjectionMatrix();
+    resetFrame();
+  }
 
   signal.addEventListener('abort', () => {
+    cancelBoarding();
     resize?.disconnect();
     cancelAnimationFrame(frame);
     disposeModels([scene]);
@@ -286,6 +299,35 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   function draw(now) {
     frame = undefined;
     if (!width || !height || document.hidden || signal.aborted) return;
+    if (boarding) {
+      if (boarding.complete) return;
+      const step = boarding.previousTime === undefined ? 0 : Math.min(0.06, (now - boarding.previousTime) / 1000);
+      boarding.previousTime = now;
+      boarding.elapsed += step;
+      const amount = reducedMotion.matches ? 1 : Math.min(1, boarding.elapsed / 1.35);
+      boarding.path.getPoint(ease(amount), camera.position);
+      boarding.heading.setFromRotationMatrix(boarding.view.lookAt(camera.position, boarding.focus, boarding.up));
+      camera.quaternion.copy(boarding.fromHeading).slerp(boarding.heading, ease(amount * 1.5));
+      camera.fov = 44 - 5 * ease(amount);
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      if (amount < 1) {
+        schedule();
+      } else {
+        boarding.complete = true;
+        const snapshot = document.createElement('canvas');
+        snapshot.width = canvas.width;
+        snapshot.height = canvas.height;
+        const context = reducedMotion.matches ? null : snapshot.getContext('2d');
+        if (context) {
+          context.fillStyle = '#070a16';
+          context.fillRect(0, 0, snapshot.width, snapshot.height);
+          context.drawImage(canvas, 0, 0);
+        }
+        boarding.resolve(context ? snapshot : null);
+      }
+      return;
+    }
     const reduced = reducedMotion.matches;
     const delta = reduced || previousTime === undefined ? 0 : Math.min(0.06, (now - previousTime) / 1000);
     previousTime = now;
@@ -365,10 +407,12 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     cancelAnimationFrame(frame);
     frame = undefined;
     previousTime = undefined;
+    if (boarding) boarding.previousTime = undefined;
     schedule();
   }
 
   function aimAt(ids) {
+    cancelBoarding();
     visibleIds = ids;
     onwardIds = [];
     targetId = ids[0];
@@ -379,6 +423,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   }
 
   function navigate(id, onward, immediate, onDone) {
+    cancelBoarding();
     const model = models.get(id).model;
     let departure;
     if (!immediate && hasFrame && model.visible) {
@@ -416,7 +461,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   reducedMotion.addEventListener('change', resetFrame, { signal });
   aimAt(['earth', 'moon']);
 
-  fetchModel(spaceshipUrl, signal).then((data) => {
+  const shipReady = fetchModel(spaceshipUrl, signal).then((data) => {
     if (signal.aborted) return;
     const model = new OBJLoader().parse(new TextDecoder().decode(data));
     const colors = new Map([
@@ -446,5 +491,30 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     // The destination links still work if the spaceship asset fails.
   });
 
-  return { aimAt, navigate };
+  function enterCockpit() {
+    if (signal.aborted || reducedMotion.matches || !hasFrame || !ship.children.length) return Promise.resolve(null);
+    cancelBoarding();
+    ship.updateMatrixWorld(true);
+    const localToWorld = (x, y, z) => ship.localToWorld(new Vector3(x, y, z));
+    // Arrive just above the supplied model’s canopy.
+    const path = new CubicBezierCurve3(
+      camera.position.clone(),
+      localToWorld(0, 1.35, 1.1),
+      localToWorld(0, 0.65, 0.28),
+      localToWorld(0, 0.11, 0.23),
+    );
+    const focus = localToWorld(0, 0.055, 0.19);
+    const up = new Vector3(0, 0, -1).applyQuaternion(ship.quaternion);
+    camera.near = 0.005;
+    camera.updateProjectionMatrix();
+    return new Promise((resolve) => {
+      boarding = {
+        path, focus, up, view: new Matrix4(), heading: new Quaternion(),
+        fromHeading: camera.quaternion.clone(), elapsed: 0, resolve,
+      };
+      resetFrame();
+    });
+  }
+
+  return { aimAt, navigate, enterCockpit, cancelBoarding, shipReady };
 }

@@ -8,6 +8,10 @@ const messages = new Map([
     text: 'Bienvenue en orbite ! Le camp du Namib est notre première étape. Je peux t’y emmener.',
     action: { id: 'namib', label: 'Se rendre au désert du Namib' },
   }],
+  ['orbit-arrived:earth:namib-completed', {
+    pose: 'dab', frequency: 'balanced',
+    text: 'Niveau du Namib terminé ! Prochaine destination : la Lune.',
+  }],
   ['orbit-arrived:station', {
     pose: 'idee', frequency: 'balanced',
     text: 'ISS en vue ! Le poste d’analyse est notre point d’entrée à bord.',
@@ -51,7 +55,7 @@ export function mascotPreferences(saved) {
   };
 }
 
-export function mascotMessage({ type, body, site, next, activity, instruction, blocked }) {
+export function mascotMessage({ type, body, site, next, activity, instruction, blocked, namibCompleted }) {
   if (type === 'camp-overview') return {
     id: `${type}:${next ?? 'ready'}`,
     pose: next ? 'bonjour' : 'dab',
@@ -72,6 +76,7 @@ export function mascotMessage({ type, body, site, next, activity, instruction, b
     frequency: 'balanced',
     text: next ? `Bien joué ! On passe à « ${next} ».` : 'Bien joué ! La préparation du raid est terminée.',
   };
+  if (type === 'orbit-arrived' && body === 'earth' && namibCompleted) return messages.get('orbit-arrived:earth:namib-completed');
   if (type === 'transmission-received' && site === 'namibia') return messages.get(`${type}:${site}`);
   const id = body ? `${type}:${body}` : type;
   return messages.get(id);

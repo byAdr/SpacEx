@@ -12,6 +12,7 @@ test('uses the real context to select a pose and the relevant shortcut', () => {
   expect(transmission.pose).toBe('dab');
   expect(mascotMessage({ type: 'transmission-received', site: 'namibia' }).text).toContain('Namibie');
   expect(mascotMessage({ type: 'orbit-arrived', body: 'moon' }).pose).toBe('idee');
+  expect(mascotMessage({ type: 'orbit-arrived', body: 'earth', namibCompleted: true }).text).toContain('Lune');
   expect(mascotMessage({ type: 'unknown' })).toBeUndefined();
 });
 

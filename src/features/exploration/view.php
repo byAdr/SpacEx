@@ -35,6 +35,7 @@ $relics = [
         </a>
     </footer>
     <?php require __DIR__ . '/../mascot/view.php'; ?>
+    <?php require __DIR__ . '/../cockpit/view.php'; ?>
     <p class="visually-hidden" data-destination aria-live="polite"></p>
     <?php foreach ($relics as $id => [$place, $photo, $description, $width, $height]): ?>
         <dialog class="relic-transmission" aria-label="Transmission holographique de <?= $escape($place) ?>" data-relic="<?= $escape($id) ?>">

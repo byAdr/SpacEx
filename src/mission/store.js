@@ -45,6 +45,7 @@ export function createStore(data, { storage, now = Date.now } = {}) {
   return {
     get: () => state,
     isPersistent: () => persistent,
+    hasDeparted: () => state.step === 'depart-valide',
 
     completeTask(id) {
       const task = find(data.tasks, id);

@@ -18,7 +18,7 @@ Ouvrez http://127.0.0.1:8000/. Sous PowerShell, utilisez `npm.cmd` si nécessair
 
 Le briefing de `Maxime-Dev` s’affiche à chaque ouverture de l’adresse `/` et lors d’une actualisation (F5 ou Ctrl+F5). Le bouton « Lancer la mission » apparaît après dix secondes ou immédiatement au double-clic dans le générique. L’événement `missionspacex:launch` révèle la scène spatiale et démarre son chargement. Le lien `/?intro=1` permet aussi de rejouer le générique.
 
-Le chargement Litha Espresso de `evandev` s’affiche au clic sur « Lancer la mission » puis à l’ouverture du Namib, du poste d’analyse de l’ISS ou de la base lunaire. Le café se termine par une dissipation en fumée. Les sauts orbitaux et la transmission de Chartres s’affichent directement.
+Le chargement Litha Espresso de `evandev` s’affiche au clic sur « Lancer la mission » puis à la confirmation du Namib, du poste d’analyse de l’ISS ou de la base lunaire. Le café se termine par une dissipation en fumée. Les sauts orbitaux et les transmissions holographiques s’affichent directement.
 
 Le module autonome `packages/litha-loader/animate.js` expose `start(element, { signal })`. Le contrôleur retourné accepte `setProgress(pourcentage)` quand le travail est mesurable et `stop()` à sa fin. Le camp fournit la part des modèles traités. Sans valeur de progression, le café attend la fin de l’opération en mode indéterminé.
 
@@ -32,6 +32,7 @@ Les destinations et les points de mission sont accessibles au clavier et aux lec
 | `src/features/litha-loader/`, `packages/litha-loader/` | Écran Litha, animation et ressources fournies dans `evandev`. |
 | `src/features/exploration/view.php` | Afficher les destinations, les points de mission, le lien GitHub et la relance en cas d’erreur. |
 | `src/features/exploration/index.js` | Charger le moteur à la demande, synchroniser les liens et ouvrir les missions et la transmission. |
+| `src/features/cockpit/`, `src/scene/cockpit.js`, `src/scene/cabin.js` | Confirmation de mission dans la cabine d’`evandev`, transition depuis le vaisseau et vue légère de secours. |
 | `src/features/camp/`, `src/scene/camp.js`, `src/scene/campLife.js` | Niveau du désert du Namib repris de `BilalDev`, mini-jeux et diorama 3D. |
 | `src/data/camp.json`, `src/mission/store.js`, `src/mission/departure.js` | Données, sauvegarde et règles de départ du camp. |
 | `public/namib/`, `public/iss/`, `public/lune/` | Redirection vers le camp et pages blanches de l’ISS et de la Lune. |
@@ -49,6 +50,7 @@ Les destinations et les points de mission sont accessibles au clavier et aux lec
 - `prefers-reduced-motion` rend les arrivées immédiates et garde le vaisseau, les étoiles et les astres immobiles. Le moteur met son rendu en pause quand l’onglet est masqué.
 - La vue propose « Réessayer » si WebGL ou un modèle échoue. L’annulation arrête les téléchargements et libère le moteur, le contexte et les modèles.
 - Les liens directs `#/espace`, `#/iss` et `#/lune` ouvrent les vues orbitales. `#/camp` ouvre le camp du Namib. En cas d’échec de la 3D, les commandes HTML restent utilisables.
+- Le clic sur un point de mission ou son raccourci de mascotte ouvre la confirmation du cockpit. « Retour en orbite » ou Échap rend le focus à la commande d’origine. La scène intérieure reprend la transition du commit `64a7aef` d’`evandev` et partage le moteur avec l’orbite en libérant son rendu avant de prendre le relais. En mouvement réduit, le passage à la cabine est immédiat.
 - Le chargeur bloque les commandes pendant le café puis libère la vue après le fondu. En mode mouvement réduit, le fondu reste court et la fumée est masquée.
 - Conserver les modèles fournis dans `Assets/`. Régler la taille, l’orientation et l’éclairage dans le moteur. Ajouter les effets décoratifs dans le CSS.
 
@@ -62,7 +64,7 @@ Le lien vers le dépôt utilise le pictogramme GitHub. [Octicons de GitHub](http
 
 ## Niveau du désert du Namib
 
-Depuis l’orbite terrestre, choisissez « Désert du Namib ». Le café accompagne le chargement effectif du camp et se dissipe quand la scène est prête ou que les commandes de secours sont disponibles. La météo se charge en parallèle. Huit activités préparent le raid de quatre jours. Le bouton « Retour en orbite » libère la scène et conserve la préparation. Après le départ du rover, le niveau confirme la fin de la préparation.
+Depuis l’orbite terrestre, choisissez « Désert du Namib », puis « Lancer le niveau » dans le cockpit. Le café accompagne le chargement effectif du camp et se dissipe quand la scène est prête ou que les commandes de secours sont disponibles. La météo se charge en parallèle. Huit activités préparent le raid de quatre jours. Le bouton « Retour en orbite » libère la scène et conserve la préparation. Au départ du rover, le Namib est marqué « Terminé ». Le café accompagne le retour du vaisseau devant la Terre, puis le saut vers la Lune se déclenche automatiquement.
 
 Pour rejouer les mêmes valeurs, utilisez `/?seed=1234#/camp`. Les commandes de préparation restent disponibles si WebGL ou la météo échoue. Le diorama repose sur les modèles crédités dans `Assets/CREDITS.md` et sur des formes simples pour le rover, le téléphone et la trousse de secours.
 
@@ -74,7 +76,7 @@ Dans le Namib, le compagnon propose la prochaine activité et affiche les consig
 
 Pour ajouter une réaction, émettez un événement métier depuis la vue qui connaît le résultat avec `reportActivity(root, type, contexte)`, puis ajoutez une entrée dans `src/features/mascot/messages.js`. Le catalogue associe à chaque situation un texte, une pose, la fréquence minimale et, si nécessaire, un identifiant d’action. Les actions de l’exploration sont raccordées dans `src/main.js`.
 
-Le menu « Réglages du compagnon », accessible depuis la roue dentée, regroupe la fréquence et le silence. Le mode Discrète réserve les ouvertures automatiques aux blocages. Le mode Équilibrée annonce aussi les arrivées et les réussites une fois par visite. Le mode Bavarde ajoute les transitions et autorise les rappels. Le robot reste consultable à la demande en mode Silence. Les poses originales de l’équipe Mission SpacEx sont dans `RobotsPoses/` et leurs versions WebP dans `public/media/mascot/`.
+La bulle s’ouvre par défaut et reste affichée pendant les changements de contexte. Les réglages de réduction et de silence enregistrés sont respectés au démarrage. Le menu « Réglages du compagnon », accessible depuis la roue dentée, regroupe la fréquence et le silence. Le mode Discrète réserve les annonces aux blocages. Le mode Équilibrée annonce aussi les arrivées et les réussites une fois par visite. Le mode Bavarde ajoute les transitions et autorise les rappels. Le robot reste consultable à la demande en mode Silence. Les poses originales de l’équipe Mission SpacEx sont dans `RobotsPoses/` et leurs versions WebP dans `public/media/mascot/`.
 
 ## Vérifier un changement
 

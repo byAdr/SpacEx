@@ -173,6 +173,12 @@ button { font: inherit; }
   transform: translateX(-50%);
 }
 
+[data-rendered] [data-point="namib"][data-completed] span {
+  width: max-content;
+  max-width: calc(100vw - var(--target-x, 0px) - 23px);
+  white-space: normal;
+}
+
 .flight-footer {
   position: absolute;
   left: max(0.9rem, env(safe-area-inset-left));

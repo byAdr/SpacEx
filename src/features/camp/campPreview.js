@@ -1,9 +1,20 @@
 import './camp.css';
+import data from '../../data/camp.json';
+import { createStore } from '../../mission/store.js';
 import { createChecklist } from './checklist.js';
+import { createRandom, seedFrom, withRandomStart } from './scenario.js';
+
+export function createCampMission() {
+  const seed = seedFrom(window.location.search);
+  let storage;
+  try { storage = window.localStorage; } catch { /* Continue in memory. */ }
+  const store = createStore(withRandomStart(data, createRandom(`${seed}:sac`)), { storage });
+  return { seed, store };
+}
 
 // Monte le niveau du désert dans parent.
 // onBack : bouton « ← Retour » (absent si non fourni). onDepart : appelé quand le rover a quitté le camp.
-export function createCamp(parent, { companion, onBack, onDepart = () => {}, backLabel = '← Retour' } = {}) {
+export function createCamp(parent, { mission = createCampMission(), companion, onBack, onDepart = () => {}, backLabel = '← Retour' } = {}) {
   const section = document.createElement('section');
   section.hidden = true;
   section.className = 'camp';
@@ -46,6 +57,7 @@ export function createCamp(parent, { companion, onBack, onDepart = () => {}, bac
   };
   // Bulles d'action posées dans la scène, regroupées par calque (un jeu = un calque).
   const layers = new Map();
+  let finishLaunch;
   const showTargets = send('targets');
   function targets(items, onLayout, layer = 'main') {
     if (!items) layers.clear();
@@ -58,7 +70,16 @@ export function createCamp(parent, { companion, onBack, onDepart = () => {}, bac
     targets,
     burst: (...values) => view?.burst(...values),
     bump: (...values) => view?.bump(...values),
-    launch: (done) => (view ? view.launch(done) : done()),
+    launch(done) {
+      if (!view) return done();
+      const finish = () => {
+        if (finishLaunch !== finish) return;
+        finishLaunch = undefined;
+        done();
+      };
+      finishLaunch = finish;
+      view.launch(finish);
+    },
     // Ronde d'inspection : la caméra va de point en point ; null revient à la vue d'ensemble.
     look: (spot) => view?.focus(spot ? `spot:${spot}` : 'camp'),
     celebrate: (...values) => view?.celebrate(...values),
@@ -67,8 +88,8 @@ export function createCamp(parent, { companion, onBack, onDepart = () => {}, bac
     has3D: () => Boolean(view),
   };
   let view;
-  const checklist = createChecklist(section, { companion, onFocus: (zone) => view?.focus(zone), world, onDepart });
-  section.querySelector('[data-camp-seed]').textContent = `Partie n° ${checklist.seed} : ajoutez « ?seed=${checklist.seed} » à l’adresse pour la rejouer.`;
+  const checklist = createChecklist(section, { mission, companion, onFocus: (zone) => view?.focus(zone), world, onDepart });
+  section.querySelector('[data-camp-seed]').textContent = `Partie n° ${mission.seed} : ajoutez « ?seed=${mission.seed} » à l’adresse pour la rejouer.`;
   let controller;
 
   async function show({ onProgress } = {}) {
@@ -94,6 +115,7 @@ export function createCamp(parent, { companion, onBack, onDepart = () => {}, bac
       checklist.fallback();
       status.textContent = 'La vue 3D du camp est indisponible.';
       retry.hidden = false;
+      finishLaunch?.();
     }
 
     try {
@@ -122,6 +144,7 @@ export function createCamp(parent, { companion, onBack, onDepart = () => {}, bac
     controller?.abort();
     controller = undefined;
     view = null;
+    finishLaunch = undefined;
     section.hidden = true;
     checklist.pause();
     checklist.place(null);

@@ -1,0 +1,102 @@
+.mission-cockpit {
+  --cockpit-signal: #9deee3;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #cef2ed;
+  background: #070a16;
+}
+
+.mission-cockpit::backdrop,
+.mission-cockpit[data-boarding] { background: transparent; }
+
+.mission-cockpit-stage,
+.mission-cockpit-viewport,
+.mission-cockpit-entry {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mission-cockpit-stage {
+  overflow: hidden;
+  background:
+    radial-gradient(1px 1px at 15% 23%, #b4cee0, transparent) 0 0 / 89px 121px,
+    radial-gradient(1px 1px at 77% 37%, #9ab8cb, transparent) 0 0 / 127px 97px,
+    radial-gradient(ellipse at 50% 30%, #142d45, #060d17 70%);
+  transform-origin: 50% 40%;
+}
+
+.mission-cockpit-viewport canvas { display: block; width: 100%; height: 100%; }
+.mission-cockpit-entry { pointer-events: none; }
+.mission-cockpit[data-boarding] .mission-cockpit-stage { visibility: hidden; }
+.mission-cockpit[data-rendered] :is(.mission-cockpit-planet, .mission-cockpit-frame) { visibility: hidden; }
+
+.mission-cockpit-planet {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  width: min(33vw, 29vh);
+  aspect-ratio: 1;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 36% 35%, #76bb89 0 17%, transparent 19%),
+    radial-gradient(circle at 34% 30%, #71c5df, #255389 58%, #141e43 79%);
+  box-shadow: 0 0 1.4rem #78bdf049;
+}
+
+[data-target="moon"] .mission-cockpit-planet { background: radial-gradient(circle at 30% 30%, #dee6ec, #6e7c91 56%, #303642); }
+[data-target="station"] .mission-cockpit-planet {
+  top: 28%;
+  aspect-ratio: 3;
+  border-radius: .2rem;
+  background: linear-gradient(90deg, #365c91 42%, #b7c5cf 42% 58%, #365c91 58%);
+}
+
+.mission-cockpit-frame {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(145deg, #43525f, #15202c 52%, #33414a);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    8% 7%, 26% 62%, 74% 62%, 92% 7%, 8% 7%);
+}
+
+.mission-cockpit-console {
+  position: absolute;
+  z-index: 1;
+  bottom: max(clamp(1rem, 8vh, 5rem), env(safe-area-inset-bottom));
+  left: 50%;
+  width: min(28rem, calc(100% - 2rem));
+  translate: -50% 0;
+  display: grid;
+  gap: .75rem;
+  margin: 0;
+  padding: .85rem;
+  border: 1px solid #78dbd47d;
+  background: linear-gradient(#0b2031ed, #081625f5);
+  box-shadow: 0 0 1.3rem #74ece42a, inset 0 0 1rem #74ece416;
+}
+
+.mission-cockpit-console h2 { margin: 0; text-align: center; font-size: clamp(1.15rem, 4vw, 1.55rem); }
+.mission-cockpit-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mission-cockpit-actions button {
+  flex: 1 1 9rem;
+  min-height: 44px;
+  padding: .45rem .65rem;
+  border: 1px solid #fbb68a83;
+  color: inherit;
+  background: #fbb68a10;
+  cursor: pointer;
+}
+.mission-cockpit-actions [value="launch"] {
+  border-color: var(--cockpit-signal);
+  background: #83e7ff1a;
+}
+.mission-cockpit-actions button:is(:hover, :focus-visible) { background: #83e7ff29; color: white; }

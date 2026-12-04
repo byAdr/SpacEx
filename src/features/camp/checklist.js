@@ -1,18 +1,9 @@
 import data from '../../data/camp.json';
 import { departureBlockers, itemProblem } from '../../mission/departure.js';
-import { createStore } from '../../mission/store.js';
 import { reportActivity } from '../../mission/activity.js';
 import { anchor, charger, games, keys, quantity, spot, tuning } from './games.js';
 import { advice, describe, fetchForecast, SESRIEM } from './weather.js';
-import { createRandom, seedFrom, withRandomStart } from './scenario.js';
-
-function browserStorage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
+import { createRandom } from './scenario.js';
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -43,10 +34,7 @@ const activities = zones.flatMap((zone) => (zone.tasks
 const idleWorld = { launch(done) { done(); }, look() {}, dirt() {}, robot() {}, aim() {}, sponge() {}, items() {}, weather() {}, gesture() {}, targets() {}, burst() {}, bump() {}, stock() {}, celebrate() {}, wipeBand() {}, has3D: () => false };
 const icons = { water: '💧', food: '🥫', radio: '📻', phone: '📱', medkit: '⛑️', science: '🔬' };
 
-export function createChecklist(root, { companion, onFocus, world = idleWorld, seed = seedFrom(window.location.search), onDepart = () => {} } = {}) {
-  // Une graine par partie : les valeurs changent à chaque visite, « ?seed=… » rejoue la même partie.
-  // Chaque jeu a son propre tirage : l'ordre dans lequel on les joue ne change pas les valeurs.
-  const store = createStore(withRandomStart(data, createRandom(`${seed}:sac`)), { storage: browserStorage() });
+export function createChecklist(root, { mission: { seed, store }, companion, onFocus, world = idleWorld, onDepart = () => {} }) {
 
   // Barre de mission : progression globale et prochaine action, toujours visibles.
   const header = root.querySelector('.camp-header') ?? root;
@@ -163,7 +151,7 @@ export function createChecklist(root, { companion, onFocus, world = idleWorld, s
     if (zone.tasks) return !zone.tasks.some(isDue);
     if (zone.id === 'pack') return !data.items.some((item) => item.critical && problemOf(item));
     if (zone.id === 'radio') return store.get().radioTest === 'received';
-    return store.get().step === 'depart-valide';
+    return store.hasDeparted();
   }
   const activityOk = (activity) => (activity.task ? !isDue(activity.task.id) : zoneOk(activity.zone));
   // Prochaine activité à faire, en partant de celle qui suit « after » (et en revenant au début si besoin).
@@ -373,8 +361,8 @@ export function createChecklist(root, { companion, onFocus, world = idleWorld, s
     const message = element('p', '', 'camp-feedback');
     message.setAttribute('role', 'status');
     const list = [];
-    if (store.get().step === 'depart-valide') {
-      view.append(element('p', '✔ Départ validé. Le cockpit sera bientôt disponible.', 'camp-instruction'));
+    if (store.hasDeparted()) {
+      view.append(element('p', '✔ Niveau du Namib terminé. Départ du raid validé.', 'camp-instruction'));
     } else {
       const missing = data.items.filter((item) => item.critical && problemOf(item));
       if (missing.length) {
@@ -396,7 +384,7 @@ export function createChecklist(root, { companion, onFocus, world = idleWorld, s
         }
         if (launching) return;
         launching = true;
-        // Compte à rebours sur le rover, puis il file vers les dunes et on rejoint l'ISS.
+        // Laisser le rover quitter le camp avant de revenir au vaisseau.
         let count = 3;
         const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         const tickDown = () => {
@@ -409,11 +397,16 @@ export function createChecklist(root, { companion, onFocus, world = idleWorld, s
             departureTimer = setTimeout(tickDown, reduced ? 0 : 700);
             return;
           }
+          if (!store.depart()) {
+            launching = false;
+            render();
+            return;
+          }
           world.celebrate?.('robot');
-          store.depart();
           announce.textContent = 'Départ validé : cap sur les dunes !';
           render();
-          world.launch((() => {
+          world.launch(() => {
+            if (!launching) return;
             root.classList.add('is-leaving');
             departureTimer = setTimeout(() => {
               root.classList.remove('is-leaving');
@@ -421,7 +414,7 @@ export function createChecklist(root, { companion, onFocus, world = idleWorld, s
               hide();
               onDepart();
             }, reduced ? 0 : 900);
-          }));
+          });
         };
         tickDown();
       });
@@ -499,7 +492,8 @@ export function createChecklist(root, { companion, onFocus, world = idleWorld, s
   }
 
   function render() {
-    const next = nextActivity();
+    const completed = store.hasDeparted();
+    const next = completed ? null : nextActivity();
     const ready = activities.filter(activityOk).length;
     zones.forEach((zone, index) => {
       const ok = zoneOk(zone);
@@ -512,7 +506,7 @@ export function createChecklist(root, { companion, onFocus, world = idleWorld, s
     });
     meter.value = ready;
     progressLabel.textContent = `Préparation : ${ready}/${activities.length} activités faites`;
-    guide.textContent = next ? `▶ ${ready ? 'Continuer' : 'Commencer'} : ${next.label}` : '✔ Camp prêt, départ validé';
+    guide.textContent = next ? `▶ ${ready ? 'Continuer' : 'Commencer'} : ${next.label}` : '✔ Niveau du Namib terminé';
     guide.disabled = !next;
     activities.forEach((activity, index) => {
       const ok = activityOk(activity);
@@ -548,8 +542,8 @@ export function createChecklist(root, { companion, onFocus, world = idleWorld, s
     body.querySelectorAll('.camp-game, .camp-bag-view').forEach((game) => game.activate?.());
 
     if (companion && companion.parentElement !== activityDock) activityDock.prepend(companion);
-    if (finished || current.key === 'departure' && store.get().step === 'depart-valide') {
-      reportActivity(root, 'camp-completed', { activity: current.label, next: nextActivity(current)?.label });
+    if (finished || current.key === 'departure' && completed) {
+      reportActivity(root, 'camp-completed', { activity: current.label, next: completed ? undefined : nextActivity(current)?.label });
     } else {
       const instruction = [...body.querySelectorAll('.camp-instruction')].map((node) => node.textContent).join(' ');
       const blocked = current.key === 'departure' && departureBlockers(data, store.get()).length > 0;

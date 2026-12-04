@@ -1,4 +1,5 @@
 import { showLitha } from '../litha-loader/index.js';
+import { mountMissionCockpit } from '../cockpit/index.js';
 import { reportActivity } from '../../mission/activity.js';
 
 const earthOrbitRoute = '#/espace';
@@ -16,7 +17,7 @@ export const orbitDestinations = new Map([
   ['moon', ['earth']],
 ]);
 
-export function mount(root) {
+export function mount(root, { isNamibComplete = () => false } = {}) {
   const viewport = root.querySelector('[data-viewport]');
   const panel = root.querySelector('[data-status-panel]');
   const status = root.querySelector('[data-status]');
@@ -28,8 +29,12 @@ export function mount(root) {
   ]));
   const pointNav = root.querySelector('[data-mission-points]');
   const points = new Map([...pointNav.querySelectorAll('.mission-point')].map((point) => [point.dataset.point, point]));
+  const namib = points.get('namib');
+  const namibLabel = namib.querySelector('span');
   const relics = new Map([...root.querySelectorAll('[data-relic]')].map((dialog) => [dialog.dataset.relic, dialog]));
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const cockpitDialog = root.querySelector('[data-mission-cockpit]');
+  const cockpit = mountMissionCockpit(cockpitDialog, reducedMotion);
   let controller;
   let orbit;
 
@@ -42,15 +47,21 @@ export function mount(root) {
     destinationNav.hidden = false;
   }
 
-  function showOrbit(model) {
+  function showOrbit(model, returnFocus) {
     showDestinations(orbitDestinations.get(model));
     for (const point of points.values()) point.hidden = point.dataset.body !== model;
+    const namibCompleted = model === 'earth' && isNamibComplete();
+    if (model === 'earth') {
+      namib.toggleAttribute('data-completed', namibCompleted);
+      namibLabel.textContent = namibCompleted ? 'Désert du Namib ✓ Terminé' : 'Désert du Namib';
+    }
     pointNav.hidden = false;
-    pointNav.querySelector('.mission-point:not([hidden])')?.focus({ preventScroll: true });
-    reportActivity(root, 'orbit-arrived', { body: model });
+    if (!returnFocus) pointNav.querySelector('.mission-point:not([hidden])')?.focus({ preventScroll: true });
+    else if (document.activeElement === document.body) returnFocus.focus({ preventScroll: true });
+    reportActivity(root, 'orbit-arrived', { body: model, namibCompleted });
   }
 
-  function showRoute(event) {
+  function showRoute(event, returnFocus) {
     const hash = window.location.hash;
     if (!hash) window.history.replaceState(window.history.state, '', earthOrbitRoute);
     const details = destinations.get(hash || earthOrbitRoute);
@@ -69,7 +80,7 @@ export function mount(root) {
 
     function revealOrbit() {
       destination.textContent = `En orbite : ${details.heading}.`;
-      showOrbit(details.model);
+      showOrbit(details.model, returnFocus);
     }
 
     if (!orbit) {
@@ -108,7 +119,7 @@ export function mount(root) {
     if (root.dataset.flight !== phase) root.dataset.flight = phase;
   }
 
-  async function load(event) {
+  async function load(event, returnFocus) {
     controller?.abort();
     const attempt = new AbortController();
     controller = attempt;
@@ -127,7 +138,7 @@ export function mount(root) {
       panel.hidden = false;
       retry.hidden = false;
       status.textContent = 'La vue 3D est indisponible. Réessayez pour recharger la scène.';
-      showRoute();
+      showRoute(undefined, returnFocus);
       reportActivity(root, 'render-unavailable');
     }
 
@@ -139,19 +150,48 @@ export function mount(root) {
       orbit = scene;
       root.dataset.rendered = '';
       panel.hidden = true;
-      showRoute();
+      showRoute(undefined, returnFocus);
+      await scene.shipReady;
     } catch {
       showError();
     }
   }
 
+  function stopOrbit() {
+    controller?.abort();
+    controller = undefined;
+    orbit = null;
+    delete root.dataset.flight;
+    delete root.dataset.rendered;
+    viewport.style.removeProperty('--warp-level');
+  }
+
   for (const link of pointNav.querySelectorAll('a')) {
     link.addEventListener('click', async (event) => {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      if (link.hash === '#/camp') return;
       event.preventDefault();
-      await showLitha(root);
-      window.location.assign(link.href);
+      if (cockpitDialog.open) return;
+      const route = window.location.href;
+      const focused = root.contains(document.activeElement) ? document.activeElement : link;
+      const confirmed = await cockpit.open({
+        name: link.textContent.trim(),
+        target: link.dataset.body,
+        board: () => orbit?.enterCockpit(),
+        releaseOrbit: () => {
+          if (controller && !controller.signal.aborted) stopOrbit();
+        },
+      });
+      if (root.hidden || window.location.href !== route) return;
+      orbit?.cancelBoarding();
+      if (!confirmed) {
+        if (!controller) void load(undefined, focused);
+        else if (document.activeElement === document.body) focused.focus({ preventScroll: true });
+        return;
+      }
+
+      // The #/camp route keeps the loader open until the camp is ready.
+      if (link.hash !== '#/camp') await showLitha(root);
+      if (window.location.href === route) window.location.assign(link.href);
     });
   }
   for (const [site, relic] of relics) {
@@ -176,23 +216,20 @@ export function mount(root) {
   }
 
   function show(event) {
+    cockpit.close();
     root.hidden = false;
     if (controller) showRoute(event);
     else {
       showRoute();
-      load();
+      return load();
     }
   }
 
   function hide() {
+    cockpit.close();
     root.hidden = true;
-    controller?.abort();
-    controller = undefined;
-    orbit = null;
+    stopOrbit();
     closeRelics();
-    delete root.dataset.flight;
-    delete root.dataset.rendered;
-    viewport.style.removeProperty('--warp-level');
   }
 
   retry.addEventListener('click', load);

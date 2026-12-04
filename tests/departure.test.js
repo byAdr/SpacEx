@@ -11,9 +11,22 @@ function prepare(store) {
 it('bloque le départ puis l’autorise après correction', () => {
   const store = createStore(data);
   expect(store.depart()).toBe(false);
+  expect(store.hasDeparted()).toBe(false);
   prepare(store);
   expect(departureBlockers(data, store.get())).toEqual([]);
   expect(store.depart()).toBe(true);
+});
+
+it('retrouve le Namib terminé après rechargement et efface cet état à la réinitialisation', () => {
+  const saved = new Map();
+  const storage = { getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value) };
+  const camp = createStore(data, { storage });
+  prepare(camp);
+  expect(camp.depart()).toBe(true);
+  const resumed = createStore(data, { storage });
+  expect(resumed.hasDeparted()).toBe(true);
+  resumed.reset();
+  expect(createStore(data, { storage }).hasDeparted()).toBe(false);
 });
 
 it('refuse le test radio tant que la batterie est faible', () => {
