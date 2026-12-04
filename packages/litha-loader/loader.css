@@ -1,0 +1,198 @@
+.litha-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background:
+    radial-gradient(ellipse at 50% 10%, #39426d 0, transparent 53%),
+    linear-gradient(113deg, #10152c 12%, #202844 12.2%, #141b32 87%, #10152c 87.2%);
+}
+
+.litha-loader *, .litha-loader *::before, .litha-loader *::after { box-sizing: border-box; }
+.litha-loader [hidden] { display: none !important; }
+
+.litha-loader .machine {
+  position: relative;
+  visibility: hidden;
+  width: min(90vw, 24rem, 49vh);
+  aspect-ratio: 1086 / 1448;
+  --fill: 0%;
+}
+
+.litha-loader[data-ready] .machine {
+  visibility: visible;
+  transform-origin: 50% 70%;
+  animation: litha-machine-arrive 420ms ease-out both;
+}
+
+.litha-loader .machine-image,
+.litha-loader .cup-image { display: block; width: 100%; height: 100%; }
+
+.litha-loader .machine-image {
+  background: url('./assets/machine-litha-cartoon-v2-optimized.webp') center / 100% 100% no-repeat;
+}
+
+.litha-loader .machine-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url('./assets/machine-litha-green.svg') center / 100% 100% no-repeat;
+  opacity: .001;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.litha-loader[data-done] .machine-image::after { opacity: 1; }
+
+.litha-loader .stream {
+  position: absolute;
+  z-index: 3;
+  visibility: hidden;
+  top: 64%;
+  width: 1.6%;
+  height: 4.4%;
+  border-radius: 0 0 99px 99px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #4a210f 0 5px,
+    #b7733c 5px 9px,
+    #6d2d13 9px 16px,
+    #cf9150 16px 19px,
+    #51230f 19px 29px
+  );
+  background-size: 100% 29px;
+  box-shadow: inset 1px 0 #e7af7140, inset -1px 0 #27110870;
+  animation: coffee-flow 480ms linear infinite;
+}
+
+.litha-loader[data-pouring] .stream { visibility: visible; }
+
+.litha-loader .stream-left { left: 45.7%; }
+.litha-loader .stream-right { left: 53.2%; }
+
+.litha-loader .cup {
+  position: absolute;
+  z-index: 2;
+  width: 22%;
+  aspect-ratio: 2 / 3;
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+}
+
+.litha-loader[data-ready] .cup {
+  animation: litha-cup-slide 470ms ease-in-out 100ms both;
+}
+
+.litha-loader .cup-image {
+  position: relative;
+  z-index: 2;
+  background: url('./assets/cup-litha-supplied.png') center / 100% 100% no-repeat;
+  mask: url('./assets/cup-supplied-mask.svg') center / 100% 100% no-repeat;
+}
+
+.litha-loader .coffee-window {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #fff;
+  mask: url('./assets/cup-supplied-window-mask.svg') center / 100% 100% no-repeat;
+}
+
+.litha-loader .coffee-window::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #51230f, #6d3217 60%, #4a210f);
+  clip-path: inset(calc(100% - var(--fill)) 0 0);
+}
+
+.litha-loader .coffee-window::after {
+  content: "";
+  position: absolute;
+  top: 15%;
+  left: 56%;
+  width: 29%;
+  height: 78%;
+  background: linear-gradient(110deg, #ffffff30 5%, transparent 35%, transparent 70%, #ffffff24 83%, transparent 96%);
+  pointer-events: none;
+}
+
+.litha-loader .coffee-image {
+  position: absolute;
+  display: block;
+  top: 15%;
+  left: 48%;
+  width: 48%;
+  height: 78%;
+  background: url('./assets/coffee-interior-supplied.png') center / 100% 100% no-repeat;
+  clip-path: inset(calc(100% - var(--fill)) 0 0);
+}
+
+@keyframes coffee-flow {
+  to { background-position-y: 29px; }
+}
+
+@keyframes litha-machine-arrive {
+  from { opacity: 0; transform: translateY(12px) scale(.94); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.012); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes litha-cup-slide {
+  from { opacity: 0; transform: translate(calc(-50% + 44px), 4px); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+
+.litha-loader[data-exiting] { animation: litha-veil-out 1050ms ease-in both; }
+.litha-loader[data-exiting] .machine { animation: litha-dissolve 680ms ease-in both; }
+
+.litha-loader[data-exiting]::before,
+.litha-loader[data-exiting]::after {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 57%;
+  width: min(70vw, 25rem, 52vh);
+  aspect-ratio: 1.5;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 29% 56%, #e0fff3b3 6%, transparent 42%),
+    radial-gradient(ellipse at 55% 40%, #efffffce 8%, transparent 42%),
+    radial-gradient(ellipse at 73% 65%, #c3e9fdad 6%, transparent 37%);
+  filter: blur(7px);
+  --drift: 12%;
+  animation: litha-steam 930ms ease-out both;
+}
+
+.litha-loader[data-exiting]::after {
+  top: 63%;
+  --drift: -29%;
+  animation-delay: 100ms;
+}
+
+@keyframes litha-veil-out { to { opacity: 0; } }
+
+@keyframes litha-dissolve {
+  to { opacity: 0; transform: translateY(-18px) scale(1.05); filter: blur(14px); }
+}
+
+@keyframes litha-steam {
+  from { opacity: 0; transform: translate(-50%, -40%) scale(.48); }
+  32% { opacity: .8; }
+  to { opacity: 0; transform: translate(calc(-50% + var(--drift)), -114%) scale(1.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .litha-loader .stream { animation: none; }
+  .litha-loader[data-ready] .machine,
+  .litha-loader[data-ready] .cup,
+  .litha-loader[data-exiting] .machine { animation: none; }
+  .litha-loader[data-exiting] { animation-duration: 160ms; }
+  .litha-loader[data-exiting]::before,
+  .litha-loader[data-exiting]::after { content: none; }
+}

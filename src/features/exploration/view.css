@@ -8,6 +8,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; color: var(--cream); background: #070a16; }
+[data-mission-intro], [data-homepage] { -webkit-user-select: none; user-select: none; }
 button { font: inherit; }
 :focus-visible { outline: 3px solid var(--cream); outline-offset: -5px; }
 
@@ -54,7 +55,7 @@ button { font: inherit; }
   pointer-events: none;
 }
 
-.space-target, .mission-point, .destination-preview button {
+.space-target, .mission-point {
   display: inline-grid;
   place-items: center;
   min-height: 44px;
@@ -186,21 +187,6 @@ button { font: inherit; }
 
 .github-link:hover { background: #263852; }
 
-.destination-preview {
-  position: fixed;
-  inset: auto 0 max(3.9rem, env(safe-area-inset-bottom));
-  width: min(26rem, calc(100% - 2rem));
-  margin: 0 auto;
-  padding: 1rem 1.25rem;
-  border: 1px solid #6c8a9e;
-  border-radius: 1rem;
-  color: var(--cream);
-  background: #18243c;
-}
-
-.destination-preview::backdrop { background: linear-gradient(transparent 65%, #070a16a6); }
-.destination-preview h2 { margin: 0; }
-
 .relic-transmission {
   --transmission-width: min(32vw, 40dvh, 27rem);
   position: fixed;
@@ -328,14 +314,6 @@ button { font: inherit; }
 
 @media (max-width: 700px) {
   .relic-transmission { --transmission-width: min(78vw, 30dvh); }
-}
-
-@media (min-width: 900px), (min-width: 620px) and (max-height: 440px) {
-  .destination-preview {
-    inset-inline: max(1rem, env(safe-area-inset-left)) auto;
-    width: min(24rem, 37vw);
-    margin: 0;
-  }
 }
 
 .scene-status { position: absolute; inset: 0; display: grid; place-items: center; }

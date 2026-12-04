@@ -1,6 +1,6 @@
 # Mission Namib
 
-Exploration interactive pour la Nuit de l’Info 2026. Choisissez la Terre ou la Lune à l’horizon pour lancer un saut en hyperespace, puis explorez les points de mission depuis l’orbite. Depuis la Terre, le vol se poursuit vers l’ISS.
+Exploration interactive pour la Nuit de l’Info 2026. Après le briefing de lancement, choisissez la Terre ou la Lune pour lancer un saut en hyperespace et explorer les points de mission depuis l’orbite. Depuis la Terre, le vol se poursuit vers l’ISS.
 
 ## Démarrer
 
@@ -16,14 +16,21 @@ Ouvrez http://127.0.0.1:8000/. Sous PowerShell, utilisez `npm.cmd` si nécessair
 
 ## Périmètre et structure pour les assistants IA
 
-La page racine affiche la Terre et la Lune. Les destinations et les points de mission sont accessibles au clavier et aux lecteurs d’écran.
+Le briefing de `Maxime-Dev` s’affiche à la première visite et lors d’une actualisation (F5 ou Ctrl+F5). Le bouton « Lancer la mission » apparaît après dix secondes ou immédiatement au double-clic dans le générique. L’événement `missionnamib:launch` révèle la scène spatiale et démarre son chargement. Le lien `/?intro=1` permet aussi de rejouer le générique.
+
+Le chargement Litha Espresso de `evandev` s’affiche au clic sur « Lancer la mission » puis à l’ouverture du Namib, du poste d’analyse de l’ISS ou de la base lunaire. Le café se termine par une dissipation en fumée. Les sauts orbitaux et la transmission de Chartres s’affichent directement.
+
+Les destinations et les points de mission sont accessibles au clavier et aux lecteurs d’écran.
 
 | Chemin | Responsabilité |
 | --- | --- |
 | `public/index.php`, `app/assets.php`, `app/layout.php` | Servir le document PHP, lire le manifeste Vite et inclure la vue d’exploration. |
-| `src/main.js` | Charger les styles et monter l’exploration depuis `[data-exploration]`. |
-| `src/features/exploration/view.php` | Afficher la destination, l’aperçu, le lien GitHub et la relance en cas d’erreur. |
-| `src/features/exploration/index.js` | Charger le moteur à la demande, synchroniser les liens et ouvrir les fiches des points de mission. |
+| `src/main.js` | Monter l’intro, puis révéler et monter l’exploration au lancement. |
+| `src/features/intro/` | Balisage, styles et contrôleur du briefing de lancement. |
+| `src/features/litha-loader/`, `packages/litha-loader/` | Écran Litha, animation et ressources fournies dans `evandev`. |
+| `src/features/exploration/view.php` | Afficher les destinations, les points de mission, le lien GitHub et la relance en cas d’erreur. |
+| `src/features/exploration/index.js` | Charger le moteur à la demande, synchroniser les liens et ouvrir les missions et la transmission. |
+| `public/namib/`, `public/iss/`, `public/lune/` | Pages blanches accessibles depuis les points de mission. |
 | `src/features/exploration/view.css` | Dessiner le fond spatial et le voile d’hyperespace. |
 | `src/scene/orbit.js` | Charger les modèles et animer le vaisseau, les étoiles en profondeur et l’approche. |
 | `src/scene/orbit.test.js` | Vérifier les modèles, l’ordre des destinations et les phases du vol. |
@@ -37,6 +44,7 @@ La page racine affiche la Terre et la Lune. Les destinations et les points de mi
 - `prefers-reduced-motion` rend les arrivées immédiates et garde le vaisseau, les étoiles et les astres immobiles. Le moteur met son rendu en pause quand l’onglet est masqué.
 - La vue propose « Réessayer » si WebGL ou un modèle échoue. L’annulation arrête les téléchargements et libère le moteur, le contexte et les modèles.
 - Les liens directs `#/camp`, `#/iss` et `#/lune` ouvrent les vues de mission. En cas d’échec de la 3D, les destinations et les points de mission restent utilisables.
+- Le chargeur bloque les commandes pendant le café puis libère la vue après le fondu. En mode mouvement réduit, le fondu reste court et la fumée est masquée.
 - Conserver les modèles fournis dans `Assets/`. Régler la taille, l’orientation et l’éclairage dans le moteur. Ajouter les effets décoratifs dans le CSS.
 
 Le modèle de la Terre est fourni par Konstantin Keller sous licence CC BY 4.0. Il est cadré, mis à l’échelle et éclairé par le moteur. Les tailles, le relief et les distances sont stylisés. [Low Poly Earth](https://sketchfab.com/3d-models/low-poly-earth-c99483d5e2a94ca8b4f3579145584beb), [licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

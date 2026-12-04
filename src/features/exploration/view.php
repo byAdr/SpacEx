@@ -1,5 +1,5 @@
 <section class="exploration" data-exploration aria-label="Exploration spatiale">
-    <h1 class="visually-hidden">Mission Namib</h1>
+    <h1 class="visually-hidden" tabindex="-1">Mission Namib</h1>
     <div class="space" data-viewport aria-hidden="true">
         <div class="warp-veil"></div>
     </div>
@@ -14,10 +14,10 @@
         <a class="space-target" href="#/lune" aria-label="Lune — Base lunaire"><span>Lune</span></a>
     </nav>
     <nav class="mission-points" aria-label="Points de mission" data-mission-points hidden>
-        <button class="mission-point" type="button" data-body="earth" data-point="namib"><span>Namib</span></button>
+        <a class="mission-point" href="<?= $escape($base . '/namib/') ?>" data-body="earth" data-point="namib"><span>Namib</span></a>
         <button class="mission-point" type="button" data-body="earth" data-point="chartres"><span>Chartres</span></button>
-        <button class="mission-point" type="button" data-body="station" data-point="analysis"><span>Poste d’analyse</span></button>
-        <button class="mission-point" type="button" data-body="moon" data-point="lunar-base"><span>Base lunaire</span></button>
+        <a class="mission-point" href="<?= $escape($base . '/iss/') ?>" data-body="station" data-point="analysis"><span>Poste d’analyse</span></a>
+        <a class="mission-point" href="<?= $escape($base . '/lune/') ?>" data-body="moon" data-point="lunar-base"><span>Base lunaire</span></a>
     </nav>
     <footer class="flight-footer">
         <a class="github-link" href="https://github.com/byAdr/SpacEx" aria-label="Dépôt SpacEx sur GitHub">
@@ -27,11 +27,6 @@
         </a>
     </footer>
     <p class="visually-hidden" data-destination aria-live="polite"></p>
-    <dialog class="destination-preview" aria-labelledby="destination-title" data-preview>
-        <h2 id="destination-title"></h2>
-        <p data-preview-details></p>
-        <form method="dialog"><button autofocus>Fermer</button></form>
-    </dialog>
     <dialog class="relic-transmission" aria-label="Transmission holographique de Chartres" data-relic>
         <div class="relic-beam" aria-hidden="true"></div>
         <div class="relic-signal">

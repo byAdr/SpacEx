@@ -1,22 +1,9 @@
+import { showLitha } from '../litha-loader/index.js';
+
 const destinations = new Map([
   ['#/camp', { model: 'earth', heading: 'Terre' }],
   ['#/iss', { model: 'station', heading: 'ISS' }],
   ['#/lune', { model: 'moon', heading: 'Lune' }],
-]);
-
-const missions = new Map([
-  ['namib', {
-    name: 'Camp du Namib',
-    description: 'Le camp est le point de départ du raid et du test radio dans le Namib.',
-  }],
-  ['analysis', {
-    name: 'Poste d’analyse de l’ISS',
-    description: 'Effectue le test radio du Namib pour accéder au poste d’analyse de l’ISS.',
-  }],
-  ['lunar-base', {
-    name: 'Base lunaire',
-    description: 'Choisis le protocole de communication à bord de l’ISS pour accéder à la base lunaire.',
-  }],
 ]);
 
 const initialBodies = ['earth', 'moon'];
@@ -38,16 +25,14 @@ export function mount(root) {
     destinations.get(link.hash).model, link,
   ]));
   const pointNav = root.querySelector('[data-mission-points]');
-  const points = new Map([...pointNav.querySelectorAll('button')].map((button) => [button.dataset.point, button]));
+  const points = new Map([...pointNav.querySelectorAll('.mission-point')].map((point) => [point.dataset.point, point]));
   const chartres = points.get('chartres');
-  const preview = root.querySelector('[data-preview]');
-  const previewTitle = preview.querySelector('h2');
-  const previewDetails = preview.querySelector('[data-preview-details]');
   const relic = root.querySelector('[data-relic]');
   const relicPhoto = relic.querySelector('img');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let controller;
   let orbit;
+
   function showDestinations(bodies) {
     for (const [id, link] of targets) link.hidden = !bodies.includes(id);
     destinationNav.hidden = false;
@@ -57,33 +42,35 @@ export function mount(root) {
     showDestinations(orbitDestinations.get(model));
     for (const point of points.values()) point.hidden = point.dataset.body !== model;
     pointNav.hidden = false;
-    if (!preview.open) pointNav.querySelector('button:not([hidden])')?.focus({ preventScroll: true });
+    pointNav.querySelector('.mission-point:not([hidden])')?.focus({ preventScroll: true });
   }
 
   function showRoute(event) {
     const details = destinations.get(window.location.hash);
-    preview.close();
     relic.close();
     pointNav.hidden = true;
+    destinationNav.hidden = true;
 
     if (!details) {
-      showDestinations(initialBodies);
       orbit?.aimAt(initialBodies);
+      showDestinations(initialBodies);
       destination.textContent = 'Destinations disponibles : Terre et Lune.';
+      if (event) targets.get(initialBodies[0]).focus({ preventScroll: true });
       return;
     }
 
-    destinationNav.hidden = true;
-    if (!orbit) {
+    function revealOrbit() {
+      destination.textContent = `En orbite : ${details.heading}.`;
       showOrbit(details.model);
+    }
+
+    if (!orbit) {
+      revealOrbit();
       return;
     }
 
     destination.textContent = `En route vers ${details.heading}.`;
-    orbit.navigate(details.model, orbitDestinations.get(details.model), reducedMotion.matches || !event, () => {
-      destination.textContent = `En orbite : ${details.heading}.`;
-      showOrbit(details.model);
-    });
+    orbit.navigate(details.model, orbitDestinations.get(details.model), reducedMotion.matches || !event, revealOrbit);
   }
 
   function placeControl(control, x, y) {
@@ -145,11 +132,12 @@ export function mount(root) {
     }
   }
 
-  for (const [id, { name, description }] of missions) {
-    points.get(id).addEventListener('click', () => {
-      previewTitle.textContent = name;
-      previewDetails.textContent = description;
-      preview.showModal();
+  for (const link of pointNav.querySelectorAll('a')) {
+    link.addEventListener('click', async (event) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      await showLitha(root);
+      window.location.assign(link.href);
     });
   }
   relicPhoto.addEventListener('load', () => { relic.dataset.ready = ''; });

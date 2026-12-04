@@ -15,6 +15,7 @@ const warpDuration = 780;
 const brakeDuration = 580;
 const jumpDuration = chargeDuration + warpDuration + brakeDuration;
 const alignDuration = 600;
+const orbitDepth = 13.5;
 
 export function fitModel(model, diameter) {
   const bounds = new Box3().setFromObject(model);
@@ -196,6 +197,7 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
   const world = new Vector3();
   const surfaceNormal = new Vector3();
   const toCamera = new Vector3();
+  const viewDirection = new Vector3();
   const swaySeed = Math.random() * Math.PI * 2;
   let width = 0;
   let height = 0;
@@ -220,9 +222,21 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
     const projections = [];
     const dual = visibleIds.length > 1;
     const departure = flight?.departure;
+    const traveled = departure ? (departure.distance - orbitDepth) * pose.approach : 0;
+    viewDirection.set(0, 0, -1).applyQuaternion(camera.quaternion);
     for (const [id, entry] of models) {
       const { model, size, scale, yaw } = entry;
       const selected = id === targetId;
+      const displaySize = size * Math.min(1, camera.aspect * 1.35);
+      if (departure?.previousBody?.id === id && pose.phase !== 'arrival') {
+        model.position.copy(departure.previousBody.position)
+          .addScaledVector(departure.axis, -(3.2 * pose.align + traveled));
+        model.scale.setScalar(displaySize * scale);
+        const depth = world.subVectors(model.position, camera.position).dot(viewDirection);
+        model.visible = depth > displaySize / 2 + camera.near;
+        if (model.visible) projections.push({ id, model, size: displaySize });
+        continue;
+      }
       if (departure && !selected && (pose.phase === 'align' || pose.phase === 'charge')) continue;
       const approach = selected ? pose.approach : 0;
       const onwardIndex = pose.phase === 'arrival' ? onwardIds.indexOf(id) : -1;
@@ -231,9 +245,8 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
       if (!model.visible) continue;
 
       const distance = dual && id === 'moon' ? 67 : 60;
-      const depth = distance + (13.5 - distance) * approach;
+      const depth = distance + (orbitDepth - distance) * approach;
       const viewHeight = depth * 2 * fovSlope;
-      const displaySize = size * Math.min(1, camera.aspect * 1.35);
       const offset = dual ? (id === 'earth' ? -0.08 : 0.14) : 0;
       const x = onwardIndex === -1 ? offset + (0.075 - offset) * approach
         : onwardIds.length === 2 && onwardIndex === 0 ? -0.32 : 0.34;
@@ -247,10 +260,9 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
       const angularOffset = id === 'earth' ? Math.sin(orbitTime * 0.24) * 0.42 : orbitTime * 0.16;
       model.rotation.y = yaw + (reduced ? 0 : angularOffset);
       if (selected && departure && pose.phase !== 'arrival') {
-        const flightDistance = departure.distance + (13.5 - departure.distance) * approach;
-        const arrivalHeight = 13.5 * 2 * fovSlope;
-        arrivalPosition.set(arrivalHeight * camera.aspect * 0.075, arrivalHeight * 0.115, -13.5);
-        model.position.copy(departure.origin).addScaledVector(departure.axis, flightDistance)
+        const arrivalHeight = orbitDepth * 2 * fovSlope;
+        arrivalPosition.set(arrivalHeight * camera.aspect * 0.075, arrivalHeight * 0.115, -orbitDepth);
+        model.position.copy(departure.origin).addScaledVector(departure.axis, departure.distance - traveled)
           .lerp(arrivalPosition, pose.settle);
         model.rotation.y = departure.yaw + (yaw - departure.yaw) * pose.settle;
       }
@@ -376,6 +388,9 @@ export async function mountOrbit({ viewport, signal, onContextLost, onFrame, red
         origin, axis: path.clone().normalize(), distance: path.length(), heading,
         fromHeading: camera.quaternion.clone(), yaw: model.rotation.y, fromOrbit: arrived,
       };
+      if (arrived && targetId !== id) {
+        departure.previousBody = { id: targetId, position: models.get(targetId).model.position.clone() };
+      }
     }
     if (!visibleIds.includes(id)) visibleIds = [id];
     targetId = id;
