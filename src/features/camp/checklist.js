@@ -3,6 +3,7 @@ import { departureBlockers, itemProblem } from '../../mission/departure.js';
 import { createStore } from '../../mission/store.js';
 import { anchor, charger, games, keys, quantity, spot, tuning } from './games.js';
 import { advice, describe, fetchForecast, SESRIEM } from './weather.js';
+import { createRandom, seedFrom, withRandomStart } from './scenario.js';
 
 function browserStorage() {
   try {
@@ -38,11 +39,13 @@ const activities = zones.flatMap((zone) => (zone.tasks
   })
   : [{ key: zone.id, zone, focus: zone.id === 'departure' ? 'camp' : zone.id, label: { pack: `Préparer le sac pour ${data.durationDays} jours`, radio: 'Tester la liaison radio', departure: 'Partir en raid' }[zone.id] }]));
 
-const idleWorld = { dirt() {}, robot() {}, aim() {}, sponge() {}, items() {}, weather() {}, gesture() {}, targets() {}, burst() {}, bump() {}, stock() {}, celebrate() {}, wipeBand() {}, has3D: () => false };
+const idleWorld = { launch(done) { done(); }, look() {}, dirt() {}, robot() {}, aim() {}, sponge() {}, items() {}, weather() {}, gesture() {}, targets() {}, burst() {}, bump() {}, stock() {}, celebrate() {}, wipeBand() {}, has3D: () => false };
 const icons = { water: '💧', food: '🥫', radio: '📻', phone: '📱', medkit: '⛑️', science: '🔬' };
 
-export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
-  const store = createStore(data, { storage: browserStorage() });
+export function createChecklist(root, { onFocus, world = idleWorld, seed = seedFrom(window.location.search), onDepart = () => {} } = {}) {
+  // Une graine par partie : les valeurs changent à chaque visite, « ?seed=… » rejoue la même partie.
+  // Chaque jeu a son propre tirage : l'ordre dans lequel on les joue ne change pas les valeurs.
+  const store = createStore(withRandomStart(data, createRandom(`${seed}:sac`)), { storage: browserStorage() });
 
   // Barre de mission : progression globale et prochaine action, toujours visibles.
   const header = root.querySelector('.camp-header') ?? root;
@@ -120,6 +123,9 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
   let confirmReset = false;
   let justPacked = null;
   let justWon = false;
+  // Étoiles du dernier jeu gagné (de 1 à 3), affichées dans le bravo.
+  let stars = null;
+  let launching = false;
   let advanceTimer;
 
   const markers = zones.map((zone) => {
@@ -167,8 +173,10 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
     panel.hidden = false;
     root.classList.add('is-zoomed');
     announce.textContent = '';
-    render();
+    stars = null;
+    // La caméra part d'abord : un jeu peut ensuite la déplacer (ronde d'inspection).
     onFocus?.(activity.focus);
+    render();
     title.focus();
   }
   const openZone = (id) => open(activities.find((activity) => activity.zone.id === id));
@@ -204,14 +212,6 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
     return node;
   }
 
-  // Lien vers une autre activité, utilisé pour débloquer une étape.
-  function goTo(id, label) {
-    const node = element('button', label, 'camp-button camp-button-soft');
-    node.type = 'button';
-    node.addEventListener('click', () => openZone(id));
-    return node;
-  }
-
   function row(heading, detail, ok, action) {
     const node = element('li', '', ok ? 'camp-row is-ok' : 'camp-row');
     const text = element('div');
@@ -223,9 +223,10 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
 
   function play(key, build, finish, message) {
     if (!running.has(key)) {
-      const game = build(() => {
+      const game = build((score) => {
         if (running.get(key) !== game) return;
         running.delete(key);
+        stars = Number.isInteger(score) ? Math.min(3, Math.max(1, score)) : null;
         finish();
         world.celebrate?.(current?.zone.id === 'departure' ? 'robot' : current?.zone.id);
         announce.textContent = message;
@@ -245,7 +246,7 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
     const view = element('div', '', 'camp-task');
     view.append(
       element('p', `Avant ${time}${task.everyHours ? ` · toutes les ${task.everyHours} h` : ''}`, 'camp-due'),
-      play(`${task.id}:${state.occurrence}`, (win) => games[task.id](win, world), () => store.completeTask(task.id), `${task.label} : réussi.`),
+      play(`${task.id}:${state.occurrence}`, (win) => games[task.id](win, world, createRandom(`${seed}:${task.id}:${state.occurrence}`)), () => store.completeTask(task.id), `${task.label} : réussi.`),
     );
     return view;
   }
@@ -278,7 +279,10 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
       if (!data.items.some((item) => item.id === id) || state.items[id].checked) return;
       store.checkItem(id);
       justPacked = id;
-      announce.textContent = `${data.items.find((item) => item.id === id).label} rangé dans le sac.`;
+      const item = data.items.find((entry) => entry.id === id);
+      const problem = problemOf(item);
+      // Contrôle à l'entrée du sac : un objet pas prêt est refusé et posé à côté.
+      announce.textContent = problem ? `${item.label} refusé : ${problem}. Réglez-le à côté du sac.` : `${item.label} rangé dans le sac.`;
       render();
       (body.querySelector('.camp-spots .camp-chip, .camp-table .camp-object, .camp-list .camp-button') ?? title).focus();
     };
@@ -296,14 +300,15 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
         return { spot: chip, at: 'crate', color: '#f2c46a', offset: [((index % 3) - (inRow - 1) / 2) * 58, -110 + row * 58] };
       });
       const hint = left.length
-        ? `Touchez les objets sur la caisse pour les ranger dans le sac (${left.length} restant${left.length > 1 ? 's' : ''}).`
+        ? `Glissez chaque objet de la caisse jusque dans le sac (ou touchez-le). Le sac refuse ce qui n’est pas prêt. ${left.length} restant${left.length > 1 ? 's' : ''}.`
         : problems.length ? `Sac rempli ! Encore ${problems.length} réglage${problems.length > 1 ? 's' : ''} dans la scène.` : 'Sac complet et contrôlé.';
       justPacked = null;
       const zone = element('div', '', 'camp-spots');
       zone.append(...loose.map(({ spot: chip }) => chip.wrap));
       view.append(element('p', hint, 'camp-instruction'), ...tips(), zone);
       // Un réglage à la fois : les bulles ne se chevauchent pas et la consigne reste courte.
-      problems.slice(0, 1).forEach((item) => view.append(play(`item:${item.id}`, item.perDay
+      // Les réglages viennent une fois la caisse vide, pour que les bulles ne se gênent pas.
+      (left.length ? [] : problems.slice(0, 1)).forEach((item) => view.append(play(`item:${item.id}`, item.perDay
         ? (win) => quantity(item, state.items[item.id].quantity, state.durationDays, win, world)
         : (win) => charger(item, state.items[item.id].battery, win, world), () => store.fixItem(item.id), `${item.label} : prêt.`)));
       view.activate = () => {
@@ -380,13 +385,35 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
           message.textContent = 'Le rover refuse : réglez d’abord les bulles rouges.';
           return;
         }
-        world.burst?.('rover', true);
-        world.celebrate?.('robot');
-        // Le rover part vraiment vers les dunes.
-        setTimeout(() => world.robot({ x: 3, y: -9, turn: 0 }), 500);
-        store.depart();
-        announce.textContent = 'Départ validé.';
-        render();
+        if (launching) return;
+        launching = true;
+        // Compte à rebours sur le rover, puis il file vers les dunes et on rejoint l'ISS.
+        let count = 3;
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const tickDown = () => {
+          if (count > 0) {
+            rover.set('🚀', `Départ dans ${count}…`);
+            rover.flash('tick');
+            world.burst?.('rover', true);
+            message.textContent = `${count}…`;
+            count -= 1;
+            setTimeout(tickDown, reduced ? 0 : 700);
+            return;
+          }
+          world.celebrate?.('robot');
+          store.depart();
+          announce.textContent = 'Départ validé : cap sur les dunes !';
+          render();
+          world.launch((() => {
+            root.classList.add('is-leaving');
+            setTimeout(() => {
+              root.classList.remove('is-leaving');
+              launching = false;
+              onDepart();
+            }, reduced ? 0 : 900);
+          }));
+        };
+        tickDown();
       });
       rover.state(blocked ? 'idle' : 'ok');
       list.push({ spot: rover, at: 'rover', color: blocked ? '#9aa3b8' : '#79dfc8' });
@@ -424,12 +451,12 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
     const done = store.get().radioTest === 'received';
     const blocked = Boolean(problemOf(radio));
     if (done) return element('p', '✔ Signal reçu (simulé).', 'camp-hint');
+    // Radio pas prête : on la recharge ici même, au pied de l'antenne, puis on passe au réglage.
     if (blocked) {
-      const view = element('div', '', 'camp-task');
-      view.append(element('p', `La radio n’est pas prête : ${problemOf(radio)}. Rangez-la et rechargez-la d’abord.`, 'camp-hint'), goTo('pack', 'Aller au sac →'));
-      return view;
+      const state = store.get().items.radio;
+      return play('radio-charge', (win) => charger(radio, state.battery, win, world, 'dish'), () => store.fixItem('radio'), 'Radio chargée et rangée : réglez maintenant l’antenne.');
     }
-    return play('radio-test', (win) => tuning(win, world), () => store.testRadio(), 'Signal radio reçu.');
+    return play('radio-test', (win) => tuning(win, world, createRandom(`${seed}:radio`)), () => store.testRadio(), 'Signal radio reçu.');
   }
 
   function content(activity) {
@@ -444,6 +471,11 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
     const box = element('div', '', 'camp-done');
     const next = nextActivity(activity);
     box.append(element('p', '✔ Bravo, c’est fait !'));
+    if (stars) {
+      const rating = element('p', `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, 'camp-stars');
+      rating.setAttribute('aria-label', `${stars} étoile${stars > 1 ? 's' : ''} sur 3`);
+      box.append(rating);
+    }
     if (next) {
       box.append(button('next', `Suivant : ${next.label} →`, () => open(next), '', 'camp-button camp-start-inline'));
     } else {
@@ -484,8 +516,9 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
     });
 
     const packed = data.items.filter((item) => store.get().items[item.id].checked).map((item) => item.id);
-    world.items({ packed, unpacked: data.items.map((item) => item.id).filter((id) => !packed.includes(id)) });
-    if (!running.has('item:water')) world.stock(packed.includes('water') ? store.get().items.water.quantity : 0);
+    const refused = packed.filter((id) => problemOf(data.items.find((item) => item.id === id)));
+    world.items({ packed: packed.filter((id) => !refused.includes(id)), beside: refused, unpacked: data.items.map((item) => item.id).filter((id) => !packed.includes(id)) });
+    if (!running.has('item:water')) world.stock(refused.includes('water') ? store.get().items.water.quantity : 0);
     if (!isDue('solar')) world.dirt(0);
     else if (!running.has(`solar:${store.get().tasks.solar.occurrence}`)) world.dirt(1);
     if (!current) return;
@@ -513,5 +546,5 @@ export function createChecklist(root, { onFocus, world = idleWorld } = {}) {
 
   render();
   loadWeather();
-  return { refresh: render, place, current: () => current?.focus ?? null };
+  return { refresh: render, place, seed, current: () => current?.focus ?? null };
 }

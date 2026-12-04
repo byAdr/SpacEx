@@ -1,14 +1,16 @@
 import './camp.css';
 import { createChecklist } from './checklist.js';
 
-export function createCamp(parent) {
+// Monte le niveau du désert dans parent.
+// onBack : bouton « ← Retour » (absent si non fourni). onDepart : appelé quand le rover a quitté le camp.
+export function createCamp(parent, { onBack, onDepart = () => {}, backLabel = '← Retour' } = {}) {
   const section = document.createElement('section');
   section.hidden = true;
   section.className = 'camp';
   section.innerHTML = `
     <div class="camp-viewport" data-camp-viewport></div>
     <header class="camp-header">
-      <a class="camp-button" href="#/exploration">← Globe</a>
+      <button class="camp-button" type="button" data-camp-back hidden></button>
       <div>
         <h1>Camp dans le Namib</h1>
         <p>Préparez le raid étape par étape.</p>
@@ -20,11 +22,18 @@ export function createCamp(parent) {
       <p class="camp-note">Représentation hors échelle</p>
       <details class="camp-credits">
         <summary>Crédits 3D</summary>
-        <p>Kenney Survival Kit, Styrofoam Dinner (Kenney) et Water Bottle (Quaternius) : CC0. Erlenmeyer : Poly by Google, CC BY 3.0.</p>
+        <p>Kenney Survival Kit, Styrofoam Dinner (Kenney), Water Bottle et Radio (Quaternius) : CC0. Erlenmeyer et antenne satellite : Poly by Google, CC BY 3.0.</p>
+        <p data-camp-seed></p>
       </details>
     </div>`;
   parent.append(section);
 
+  const back = section.querySelector('[data-camp-back]');
+  if (onBack) {
+    back.textContent = backLabel;
+    back.hidden = false;
+    back.addEventListener('click', () => onBack());
+  }
   const viewport = section.querySelector('[data-camp-viewport]');
   const status = section.querySelector('[data-camp-status]');
   const retry = section.querySelector('[data-camp-retry]');
@@ -48,13 +57,17 @@ export function createCamp(parent) {
     targets,
     burst: (...values) => view?.burst(...values),
     bump: (...values) => view?.bump(...values),
+    launch: (done) => (view ? view.launch(done) : done()),
+    // Ronde d'inspection : la caméra va de point en point ; null revient à la vue d'ensemble.
+    look: (spot) => view?.focus(spot ? `spot:${spot}` : 'camp'),
     celebrate: (...values) => view?.celebrate(...values),
     stock: send('stock'),
     wipeBand: (...values) => view?.wipeBand(...values),
     has3D: () => Boolean(view),
   };
   let view;
-  const checklist = createChecklist(section, { onFocus: (zone) => view?.focus(zone), world });
+  const checklist = createChecklist(section, { onFocus: (zone) => view?.focus(zone), world, onDepart });
+  section.querySelector('[data-camp-seed]').textContent = `Partie n° ${checklist.seed} : ajoutez « ?seed=${checklist.seed} » à l’adresse pour la rejouer.`;
   let controller;
 
   async function show() {

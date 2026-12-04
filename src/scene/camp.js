@@ -1,7 +1,7 @@
 import {
   AmbientLight, Box3, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
   DodecahedronGeometry, Group, InstancedMesh, LoadingManager, Mesh, Raycaster, TorusGeometry, MeshBasicMaterial, MeshLambertMaterial,
-  Object3D, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
+  DoubleSide, Object3D, PerspectiveCamera, Plane, PlaneGeometry, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
@@ -10,10 +10,10 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { createLife } from './campLife.js';
 const FILES = import.meta.glob(
   [
-    '../../Assets/{aloe,Cactus,GrossePiere,pierrecouleursable,SatelliteDish,SolarPanel_Roof,backpack2,Tent}.{obj,fbx}',
+    '../../Assets/{aloe,Cactus,GrossePiere,pierrecouleursable,SolarPanel_Roof,backpack2,Tent}.{obj,fbx}',
     // Kenney Survival Kit (CC0) et objets du sac (Quaternius et Kenney en CC0, Poly by Google en CC BY).
-    '../../Assets/{campfire-pit,rock-sand-a,rock-sand-b,rock-sand-c,box-large-open,barrel,bucket,workbench,fence,signpost,structure-canvas,bedroll-packed,tool-shovel,robot-color,medkit,telephone-leger}.glb',
-    '../../Assets/{Water Bottle by Quaternius - KpxDpidn1Z,Styrofoam Dinner by Kenney - ZolilLk3ft,Erlenmeyer flask by Poly by Google - eqIGxcsBe1V}.glb',
+    '../../Assets/{campfire-pit,rock-sand-a,rock-sand-b,rock-sand-c,box-large-open,barrel,bucket,workbench,fence,signpost,structure-canvas,bedroll-packed,tool-shovel,robot-color,medkit,telephone-leger,antenne-legere}.glb',
+    '../../Assets/{Radio by Quaternius - TPqvwkyWdV,Water Bottle by Quaternius - KpxDpidn1Z,Styrofoam Dinner by Kenney - ZolilLk3ft,Erlenmeyer flask by Poly by Google - eqIGxcsBe1V}.glb',
   ],
   { query: '?url', import: 'default', eager: true },
 );
@@ -25,7 +25,8 @@ const ROBOT_FACING = 0;
 // colors : palette utilisée quand le modèle n’a ni .mtl ni texture. Modèle couché : rx: -Math.PI / 2.
 const MODELS = [
   { file: 'Tent.fbx', gear: 'tent', colors: ['#e8823f', '#f6f4ed', '#8a4b2f', '#18243c'], size: 2.8, at: [[-3.2, -1.6, 0.5]] },
-  { file: 'SatelliteDish.obj', gear: 'radio', colors: ['#dfe6ee', '#e8823f', '#52648a', '#18243c'], size: 2.1, at: [[1.4, -3.2, -0.4]] },
+  // Antenne Poly by Google (CC BY 3.0), texture réduite de 2048 à 512 px : 1,2 Mo → 72 Ko compressé.
+  { file: 'antenne-legere.glb', gear: 'radio', size: 2.3, at: [[1.4, -3.2, 0.3]] },
   { file: 'SolarPanel_Roof.fbx', gear: 'solar', colors: ['#2f5f9e', '#cfd8e6', '#18243c'], size: 1.9, at: [[1.9, 0.5, -0.35]] },
   { file: 'backpack2.fbx', gear: 'pack', colors: ['#d9603f', '#f2c46a', '#2f8f7c', '#52382a'], size: 1, at: [[-2.2, 2.2, 0.3]] },
   // Rover à six roues : ses roues tournent quand il roule (voir robotWheels).
@@ -154,6 +155,17 @@ function buildDecor(scene) {
     box.rotation.y = x;
     scene.add(box);
   }
+  // Câble du panneau arraché : il traîne au sol, bout dénudé (anomalie du tour du camp).
+  const cableMaterial = solid('#c0392b');
+  for (const [x, z, length, angle] of [[2.35, 0.95, 0.5, 0.3], [2.75, 1.15, 0.45, -0.5]]) {
+    const cable = new Mesh(new CylinderGeometry(0.025, 0.025, length, 5), cableMaterial);
+    cable.position.set(x, groundHeight(x, z) + 0.03, z);
+    cable.rotation.set(0, angle, Math.PI / 2);
+    scene.add(cable);
+  }
+  const tip = new Mesh(new SphereGeometry(0.045, 6, 4), new MeshBasicMaterial({ color: '#f2c46a' }));
+  tip.position.set(2.98, groundHeight(2.98, 1.27) + 0.04, 1.27);
+  scene.add(tip);
   const flame = new Mesh(new ConeGeometry(0.18, 0.45, 5), new MeshBasicMaterial({ color: '#ff9d3c' }));
   flame.position.set(-0.4, 0.33, 0.9);
   scene.add(flame);
@@ -193,8 +205,8 @@ const ANCHORS = {
 // Points d'action des mini-jeux (x, y, z) : les bulles HTML s'y accrochent.
 const SPOTS = {
   'tent-heart': [-3.2, 1.45, -0.1], 'tent-thermo': [-2, 0.8, 0], 'tent-water': [-4.4, 0.8, 0],
-  barrel: [-4.6, 1.2, 1], shelter: [-6.3, 2, -2.9], workbench: [-0.3, 1.2, -2.7], bedroll: [-1.7, 0.8, -0.6], signpost: [3.4, 1.5, 4.2],
-  stakes: [-2.1, 0.5, -0.4], crates: [-5.3, 1.2, -0.7], crate: [-1.05, 1, 2.7], cable: [2.6, 0.7, 1], campfire: [-0.4, 1, 0.9],
+  barrel: [-4.6, 1.1, 1], bucket: [-4.1, 0.55, 1.4], shelter: [-6.3, 1.6, -2.9], workbench: [-0.3, 1.1, -2.7], bedroll: [-1.7, 0.6, -0.6], signpost: [3.4, 1.3, 4.2],
+  stakes: [-2.1, 0.4, -0.4], crates: [-5.3, 1, -0.7], crate: [-1.05, 0.9, 2.7], cable: [2.75, 0.35, 1.15], campfire: [-0.4, 0.8, 0.9], beacon: [1.4, 0.9, -2.7],
   dish: [1.4, 1.3, -2.7], pack: [-2.2, 1.4, 2.2],
 };
 
@@ -332,7 +344,7 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
   const ITEM_MODELS = {
     water: ['Water Bottle by Quaternius - KpxDpidn1Z.glb', 0.34],
     food: ['Styrofoam Dinner by Kenney - ZolilLk3ft.glb', 0.24],
-    // Talkie Poly by Google : 371 Ko à cause de sa texture. À réactiver une fois la texture réduite (256 px).
+    radio: ['Radio by Quaternius - TPqvwkyWdV.glb', 0.26],
     science: ['Erlenmeyer flask by Poly by Google - eqIGxcsBe1V.glb', 0.24],
     medkit: ['medkit.glb', 0.28],
     // Téléphone allégé : coordonnées de texture inutiles retirées et morceaux réunis en une scène.
@@ -340,13 +352,19 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
   };
   const templates = new Map();
   const itemNodes = new Map();
-  let itemState = { packed: [], unpacked: [] };
+  // packed : dans le sac (caché), beside : refusé au contrôle et posé à côté, unpacked : sur la caisse.
+  let itemState = { packed: [], beside: [], unpacked: [] };
   function itemBody(id) {
     const template = templates.get(id);
     return template ? [template.clone()] : ITEM_SHAPES[id]();
   }
-  function itemTarget(id, packed) {
-    if (packed) {
+  function bagMouth() {
+    const [px, , pz] = ANCHORS.pack;
+    return new Vector3(px, groundHeight(px, pz) + 0.95, pz);
+  }
+  function itemTarget(id, where) {
+    if (where === 'inside') return bagMouth();
+    if (where === 'beside') {
       const [px, , pz] = ANCHORS.pack;
       const [dx, dz] = ITEM_SPOTS[id];
       return new Vector3(px + dx, groundHeight(px + dx, pz + dz), pz + dz);
@@ -354,8 +372,37 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
     const [dx, dz] = CRATE_SPOTS[id];
     return new Vector3(CRATE[0] + dx, crateTop, CRATE[1] + dz);
   }
+  // Vol en cloche d'un objet ; s'il entre dans le sac, il rétrécit, disparaît et le sac rebondit.
+  function fly(id, node, where) {
+    const target = itemTarget(id, where);
+    const from = node.group.position.clone();
+    const height = where === 'crate' ? 0.4 : 1.1;
+    node.group.visible = true;
+    tweens.delete(`item:${id}`);
+    tweens.set(`item:${id}`, {
+      start: performance.now(),
+      duration: reducedMotion.matches ? 0 : 700,
+      step: (t) => {
+        node.group.position.lerpVectors(from, target, t);
+        node.group.position.y += Math.sin(t * Math.PI) * height;
+        node.group.rotation.y = from.x + t * Math.PI * 2;
+        const shrink = where === 'inside' ? Math.max(0, (t - 0.65) / 0.35) : 0;
+        node.group.scale.setScalar(Math.max(0.01, 1 - shrink));
+        if (t < 1) return;
+        if (where === 'inside') {
+          node.group.visible = false;
+          bump('pack');
+          ripple(target, '#79dfc8', 0, 0.8);
+        } else if (where === 'beside') {
+          ripple(target.clone().setY(target.y + 0.3), '#ff5d52', 0, 0.8);
+        }
+      },
+    });
+    ticking ??= requestAnimationFrame(tick);
+  }
   function placeItems() {
-    const all = [...itemState.packed, ...itemState.unpacked];
+    const where = (id) => (itemState.packed.includes(id) ? 'inside' : itemState.beside.includes(id) ? 'beside' : 'crate');
+    const all = [...itemState.packed, ...itemState.beside, ...itemState.unpacked];
     for (const [id, node] of itemNodes) {
       if (all.includes(id)) continue;
       node.group.removeFromParent();
@@ -364,40 +411,28 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
     }
     for (const id of all) {
       if (!ITEM_SHAPES[id]) continue;
-      const packed = itemState.packed.includes(id);
-      const target = itemTarget(id, packed);
+      const place = where(id);
       let node = itemNodes.get(id);
       if (!node) {
         const group = new Group();
         group.userData.item = id;
         group.add(...itemBody(id));
-        group.position.copy(target);
+        group.position.copy(itemTarget(id, place));
         group.rotation.y = CRATE_SPOTS[id][0] * 4;
         group.scale.setScalar(0.01);
+        group.visible = place !== 'inside';
         scene.add(group);
-        node = { group, packed };
+        node = { group, place };
         itemNodes.set(id, node);
-        animate(`item:${id}`, (t) => { group.scale.setScalar(Math.max(0.01, t * (1 + 0.25 * Math.sin(t * Math.PI)))); });
+        if (place !== 'inside') animate(`item:${id}`, (t) => { group.scale.setScalar(Math.max(0.01, t * (1 + 0.25 * Math.sin(t * Math.PI)))); });
         continue;
       }
-      if (node.packed === packed) {
-        node.group.position.copy(target);
+      if (node.place === place) {
+        if (!tweens.has(`item:${id}`) && node !== dragging) node.group.position.copy(itemTarget(id, place));
         continue;
       }
-      // L'objet vole en cloche de la caisse jusqu'au sac.
-      node.packed = packed;
-      const from = node.group.position.clone();
-      tweens.delete(`item:${id}`);
-      tweens.set(`item:${id}`, {
-        start: performance.now(),
-        duration: reducedMotion.matches ? 0 : 650,
-        step: (t) => {
-          node.group.position.lerpVectors(from, target, t);
-          node.group.position.y += Math.sin(t * Math.PI) * 1.1;
-          node.group.rotation.y = from.x + t * Math.PI * 2;
-        },
-      });
-      ticking ??= requestAnimationFrame(tick);
+      node.place = place;
+      fly(id, node, place);
     }
     draw();
   }
@@ -436,9 +471,15 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
     course.add(rock);
   }
   const [flagX, flagZ] = cell(3, 0);
-  const flag = new Mesh(new ConeGeometry(0.22, 0.8, 4), new MeshBasicMaterial({ color: '#ff5d52' }));
-  flag.position.set(flagX, groundHeight(flagX, flagZ) + 0.4, flagZ);
-  course.add(flag);
+  // Balise d'arrivée bien visible : grand mât, fanion rouge et disque au sol.
+  const flagBase = groundHeight(flagX, flagZ);
+  const mast = new Mesh(new CylinderGeometry(0.035, 0.045, 1.6, 6), new MeshLambertMaterial({ color: '#f6f4ed', flatShading: true }));
+  mast.position.set(flagX, flagBase + 0.8, flagZ);
+  const cloth = new Mesh(new PlaneGeometry(0.7, 0.42), new MeshBasicMaterial({ color: '#ff5d52', side: DoubleSide }));
+  cloth.position.set(flagX + 0.36, flagBase + 1.35, flagZ);
+  const pad = new Mesh(new CylinderGeometry(0.38, 0.38, 0.03, 20), new MeshBasicMaterial({ color: '#ff8d82', transparent: true, opacity: 0.55 }));
+  pad.position.set(flagX, flagBase + 0.02, flagZ);
+  course.add(mast, cloth, pad);
   course.visible = false;
   scene.add(course);
 
@@ -451,6 +492,7 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
     }
     if (at.startsWith('item:')) {
       const node = itemNodes.get(at.slice(5));
+      if (node?.place === 'inside') return target.copy(bagMouth());
       if (node) return target.copy(node.group.position).setY(node.group.position.y + 0.45);
     }
     if (at === 'rover') return target.copy(pivots.robot.position).setY(1.5);
@@ -528,6 +570,13 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
   }
   function bump(id) {
     const body = bodyOf(id);
+    // Point du décor sans pivot : une double onde dorée le met en valeur.
+    if (!body && SPOTS[id]) {
+      const point = new Vector3(...SPOTS[id]);
+      ripple(point, '#f2c46a', 0, 1.2);
+      ripple(point, '#f6f4ed', 180, 1.2);
+      return;
+    }
     if (!body || tweens.has(`bump:${id}`)) return;
     animate(`bump:${id}`, (t) => {
       const squash = Math.sin(t * Math.PI) * 0.22;
@@ -553,13 +602,20 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
       bottle.add(...itemBody('water'));
       const x = px - 0.75 - (index % 4) * 0.14;
       const z = pz - 0.3 + Math.floor(index / 4) * 0.16;
-      bottle.position.set(x, groundHeight(x, z), z);
       bottle.rotation.y = index;
       stock.add(bottle);
+      // Chaque gourde arrive en cloche depuis le tonneau d'eau.
+      const from = new Vector3(...SPOTS.barrel);
+      const to = new Vector3(x, groundHeight(x, z), z);
+      bottle.position.copy(to);
+      bottle.scale.setScalar(0.7);
       animate(`stock:${index}`, (t) => {
-        bottle.scale.setScalar(Math.max(0.01, 0.7 * t * (1 + 0.3 * Math.sin(t * Math.PI))));
-        bottle.position.y = groundHeight(x, z) + Math.sin(t * Math.PI) * 0.25;
-      }, 300);
+        bottle.position.lerpVectors(from, to, t);
+        bottle.position.y += Math.sin(t * Math.PI) * 0.8;
+        bottle.rotation.z = (1 - t) * Math.PI;
+        bottle.scale.setScalar(0.7 * (0.5 + t * 0.5));
+        if (t === 1) ripple(to.clone().setY(to.y + 0.2), '#5b9be6', 0, 0.5);
+      }, 550);
     }
     draw();
   }
@@ -576,7 +632,7 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
     const living = alive && !document.hidden;
     if (living) life.update(now);
     // La caméra suit le rover en douceur pendant qu'il roule.
-    if (focused === 'robot' && !travelling) {
+    if ((focused === 'robot' || focused === 'rover') && !travelling) {
       const goal = framing();
       eye.lerp(goal.eye, 0.08);
       look.lerp(goal.look, 0.08);
@@ -626,17 +682,30 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
   function framing() {
     const pull = Math.max(1, 1.4 / camera.aspect);
     if (!focused) return { eye: new Vector3(0, 5.2 * pull, 11.5 * pull), look: new Vector3(0, 0.6, 0) };
+    // Départ : la caméra file derrière le rover qui s'éloigne vers les dunes.
+    if (focused === 'rover') {
+      const rover = pivots.robot.position;
+      const center = new Vector3(rover.x, 0.6, rover.z);
+      return { eye: center.clone().add(new Vector3(1.5 * pull, 2.6 * pull, 6 * pull)), look: center };
+    }
     // Vue d'ensemble rapprochée pour les inspections : tout le camp au-dessus de la barre du bas.
     if (focused === 'camp') return { eye: new Vector3(0, 6.8 * pull, 10.5 * pull), look: new Vector3(0, 0.3, -0.3) };
+    // Ronde d'inspection : gros plan sur un point précis du camp.
+    if (focused.startsWith('spot:')) {
+      const target = new Vector3(...SPOTS[focused.slice(5)]);
+      target.y *= 0.7;
+      return { eye: target.clone().add(new Vector3(1.2 * pull, 2.8 * pull, 5.4 * pull)), look: target };
+    }
     const [x, y, z] = ANCHORS[focused];
     if (focused === 'robot') {
       // Entre le centre du parcours et la position du rover : on voit la balise et le rover reste au centre.
       const rover = pivots.robot.position;
-      const center = new Vector3((x + rover.x) / 2, 0.2, (z - 1.4 + rover.z) / 2);
-      return { eye: center.clone().add(new Vector3(0, 5 * pull, 4.2 * pull)), look: center };
+      // Vue plongeante centrée sur la grille : le rover et le drapeau d'arrivée restent visibles.
+      const center = new Vector3(x * 0.85 + rover.x * 0.15, 0.2, (z - 2) * 0.85 + rover.z * 0.15);
+      return { eye: center.clone().add(new Vector3(0, 7.8 * pull, 4.4 * pull)), look: center };
     }
     const target = new Vector3(x, y * 0.5, z);
-    return { eye: target.clone().add(new Vector3(0, 1.5 * pull, 4 * pull)), look: target };
+    return { eye: target.clone().add(new Vector3(0, 2.2 * pull, 5.4 * pull)), look: target };
   }
 
   let travelling = false;
@@ -663,7 +732,7 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
     if (!width || !height) return;
     camera.aspect = width / height;
     // L'objet zoomé reste visible au-dessus de la bulle d'activité, en bas de l'écran.
-    if (focused) camera.setViewOffset(width, height, 0, height * (focused === 'camp' ? 0.12 : width > 720 ? 0.2 : 0.22), width, height);
+    if (focused) camera.setViewOffset(width, height, 0, height * (focused === 'camp' || focused === 'robot' ? 0.1 : width > 720 ? 0.2 : 0.22), width, height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
@@ -673,6 +742,7 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
   // Gestes directs dans la scène : frotter le panneau, faire tourner la parabole.
   let gesture = null;
   let lastX = 0;
+  let lastPuff = 0;
   const pointerRay = new Raycaster();
   const pointer = new Vector2();
   function pick(event, target) {
@@ -700,14 +770,37 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
       sponge.position.copy(hit.point).setY(hit.point.y + 0.08);
       sponge.rotation.y = Math.sin(event.timeStamp / 90) * 0.4;
       sponge.visible = true;
+      const before = wiped.size;
       wipe((position) => position.distanceTo(hit.point) < 0.3);
+      // Petit nuage de sable quand l'éponge enlève des grains.
+      if (wiped.size > before && event.timeStamp - lastPuff > 140) {
+        lastPuff = event.timeStamp;
+        ripple(hit.point, '#f0cf98', 0, 0.6);
+      }
       draw();
     } else if (gesture.mode === 'pick') {
-      const loose = [...itemNodes.values()].filter((node) => !node.packed).map((node) => node.group);
-      const hit = loose.length ? pick(event, loose) : null;
-      let target = hit?.object;
-      while (target && !target.userData.item) target = target.parent;
-      if (target) gesture.onPick(target.userData.item);
+      // Glisser-déposer : l'objet suit le doigt au-dessus du sol ; lâché sur le sac, il y entre.
+      if (event.type === 'pointerdown') {
+        const loose = [...itemNodes.values()].filter((node) => node.place === 'crate').map((node) => node.group);
+        const hit = loose.length ? pick(event, loose) : null;
+        let target = hit?.object;
+        while (target && !target.userData.item) target = target.parent;
+        dragging = target ? itemNodes.get(target.userData.item) : null;
+        dragStart = [event.clientX, event.clientY];
+        if (dragging) tweens.delete(`item:${target.userData.item}`);
+        return;
+      }
+      if (!dragging) return;
+      const area = canvas.getBoundingClientRect();
+      pointer.set(((event.clientX - area.left) / area.width) * 2 - 1, -((event.clientY - area.top) / area.height) * 2 + 1);
+      pointerRay.setFromCamera(pointer, camera);
+      dragPlane.constant = -(crateTop + 0.35);
+      if (!pointerRay.ray.intersectPlane(dragPlane, dragPoint)) return;
+      dragging.group.position.copy(dragPoint);
+      dragging.group.rotation.z = Math.sin(event.timeStamp / 120) * 0.15;
+      const near = Math.hypot(dragPoint.x - ANCHORS.pack[0], dragPoint.z - ANCHORS.pack[2]) < 0.8;
+      pivots.pack.scale.setScalar(near ? 1.12 : 1);
+      draw();
     } else if (gesture.mode === 'aim') {
       const area = canvas.getBoundingClientRect();
       gesture.value = Math.min(1, Math.max(0, gesture.value + ((event.clientX - lastX) / area.width) * 1.4));
@@ -724,7 +817,24 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
   canvas.addEventListener('pointermove', (event) => {
     if (gesture && canvas.hasPointerCapture(event.pointerId)) handle(event);
   }, { signal });
-  const release = () => {
+  let dragging = null;
+  let dragStart = [0, 0];
+  const dragPlane = new Plane(new Vector3(0, 1, 0), 0);
+  const dragPoint = new Vector3();
+  const release = (event) => {
+    if (gesture?.mode === 'pick' && dragging) {
+      const node = dragging;
+      const id = node.group.userData.item;
+      dragging = null;
+      node.group.rotation.z = 0;
+      pivots.pack.scale.setScalar(1);
+      const moved = event ? Math.hypot(event.clientX - dragStart[0], event.clientY - dragStart[1]) : 0;
+      const near = Math.hypot(node.group.position.x - ANCHORS.pack[0], node.group.position.z - ANCHORS.pack[2]) < 0.8;
+      // Un simple toucher range aussi l'objet ; lâché loin du sac, il retourne sur la caisse.
+      if (moved < 8 || near) gesture.onPick(id);
+      else fly(id, node, 'crate');
+      return;
+    }
     if (gesture?.mode !== 'scrub') return;
     sponge.visible = false;
     draw();
@@ -742,6 +852,7 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
       canvas.style.touchAction = gesture ? 'none' : '';
       if (gesture?.mode === 'scrub') gesture.onProgress?.(cleaned());
       if (!gesture) release();
+      if (gesture?.mode === 'pick') canvas.style.cursor = 'grab';
     },
     // Équivalent clavier : nettoie une bande du panneau, d'avant en arrière.
     wipeBand(index, count) {
@@ -757,6 +868,40 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
       draw();
     },
     targets: setTargets,
+    // Départ du raid : le rover roule vers les dunes, la caméra le suit, puis on passe à la suite.
+    launch(done) {
+      const mover = pivots.robot;
+      if (reducedMotion.matches) {
+        setTimeout(done, 400);
+        return;
+      }
+      const from = mover.position.clone();
+      const to = from.clone().add(new Vector3(0, 0, -14));
+      const spins = robotWheels.map((wheel) => wheel.rotation.x);
+      const start = mover.rotation.y;
+      focused = 'rover';
+      course.visible = false;
+      resize();
+      let lastDust = 0;
+      tweens.set('launch', {
+        start: performance.now(),
+        duration: 3200,
+        step: (t) => {
+          mover.rotation.y = start + (Math.round(start / (Math.PI * 2)) * Math.PI * 2 - start) * Math.min(1, t * 4);
+          const ease = t * t;
+          mover.position.lerpVectors(from, to, ease);
+          mover.position.y = groundHeight(mover.position.x, mover.position.z) + Math.abs(Math.sin(t * 40)) * 0.04;
+          robotWheels.forEach((wheel, index) => { wheel.rotation.x = spins[index] - ease * 14 * 9; });
+          // Traînée de sable derrière le rover.
+          if (t - lastDust > 0.05) {
+            lastDust = t;
+            ripple(mover.position.clone().add(new Vector3(0, 0.1, 0.8)), '#f0cf98', 0, 0.9);
+          }
+          if (t === 1) done();
+        },
+      });
+      ticking ??= requestAnimationFrame(tick);
+    },
     bump,
     stock: showStock,
     // Activité réussie : l'équipement saute de joie et des ondes vertes s'en échappent.
@@ -818,7 +963,7 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
       draw();
     },
     items(state) {
-      itemState = { packed: state.packed ?? [], unpacked: state.unpacked ?? [] };
+      itemState = { packed: state.packed ?? [], beside: state.beside ?? [], unpacked: state.unpacked ?? [] };
       placeItems();
     },
     dirt(level) {
@@ -858,7 +1003,7 @@ export async function mountCamp({ viewport, signal, onContextLost, onAnchors, on
       animate('radio', (t) => { dish.rotation.y = from + (angle - from) * t; });
     },
     focus(id) {
-      const next = ANCHORS[id] || id === 'camp' ? id : null;
+      const next = ANCHORS[id] || id === 'camp' || id === 'rover' || SPOTS[id?.replace?.('spot:', '')] ? id : null;
       if (next === focused) return;
       const start = { eye: eye.clone(), look: look.clone() };
       focused = next;

@@ -1,4 +1,19 @@
-body { min-height: 100vh; background-attachment: fixed; }
+/* Base autonome du niveau : tout est limité à .camp pour ne pas toucher au site hôte. */
+.camp {
+  color-scheme: dark;
+  --ink: #10152b;
+  --cream: #fff0cf;
+  --muted: #b7c7e9;
+  --mint: #a7f8d5;
+  --gold: #ffd08b;
+  font: 100%/1.45 system-ui, sans-serif;
+  color: var(--cream);
+}
+.camp, .camp *, .camp *::before, .camp *::after { box-sizing: border-box; }
+.camp[hidden], .camp [hidden] { display: none !important; }
+.camp a { color: inherit; }
+.camp button { font: inherit; }
+.camp :focus-visible { outline: 3px solid var(--cream); outline-offset: 5px; }
 
 .camp { position: fixed; inset: 0; overflow: hidden; background: #10182a; }
 .camp-viewport { position: absolute; inset: 0; }
@@ -52,7 +67,6 @@ body { min-height: 100vh; background-attachment: fixed; }
 
 .camp-button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.5rem 1.2rem; border: 2px solid #10152b; border-radius: 0.9rem; background: var(--mint); color: var(--ink); font-weight: 850; text-decoration: none; cursor: pointer; box-shadow: 0 4px #387e70; }
 .camp-button:disabled { opacity: 0.5; cursor: not-allowed; }
-.camp-entry { justify-self: center; }
 
 .camp-list { display: grid; gap: 0.7rem; clear: both; padding: 0; list-style: none; }
 .camp-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem; border-left: 5px solid #f2c46a; border-radius: 0.8rem; background: #18243c; }
@@ -245,3 +259,31 @@ body { min-height: 100vh; background-attachment: fixed; }
   .camp-dot { width: 1.85rem; height: 1.85rem; font-size: 0.78rem; }
   .camp-bag-view .camp-weather-tip, .camp-panel .camp-announce { display: none; }
 }
+
+/* Ronde d'inspection : une grosse carte posée sur l'objet, et la progression en points. */
+.camp-spot.is-card .camp-chip { min-height: 3.6rem; padding-right: 1.2rem; font-size: 1.1rem; white-space: normal; max-width: min(22rem, calc(100vw - 2rem)); text-align: left; }
+.camp-spot.is-card .camp-chip b { width: 2.7rem; height: 2.7rem; font-size: 1.7rem; flex: none; }
+.camp-spot.is-card .camp-chip-option { min-height: 3.2rem; font-size: 1.1rem; padding-inline: 1.3rem; }
+.camp-spot.is-card:not([data-state]) .camp-chip { animation: camp-invite 1.4s ease-in-out infinite; }
+@keyframes camp-invite { 50% { box-shadow: 0 0 0 0.55rem #f2c46a55, 0 6px 16px #0008; } }
+.camp-steps-dots { display: flex; gap: 0.4rem; margin: 0.2rem 0 0; }
+.camp-steps-dots i { width: 0.9rem; height: 0.9rem; border-radius: 50%; background: #526185; }
+.camp-steps-dots i.is-current { background: #f2c46a; box-shadow: 0 0 0 3px #f2c46a55; }
+.camp-steps-dots i.is-ok { background: #79dfc8; }
+.camp-steps-dots i.is-flagged { background: #ff8d82; }
+.camp-done .camp-stars { color: #f2c46a; font-size: 2rem; letter-spacing: 0.2rem; animation: camp-pop 500ms cubic-bezier(.3, 1.6, .6, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .camp-spot.is-card .camp-chip, .camp-done .camp-stars { animation: none; }
+}
+.camp-spot.is-card .camp-chip { border-radius: 1.2rem; min-width: min(17rem, calc(100vw - 2rem)); }
+.camp-chip-option.is-add { background: #5b9be6; color: #fff; box-shadow: 0 3px #2f5f9e, 0 6px 14px #0007; }
+/* Départ : le camp s'efface en douceur avant la page suivante. */
+.camp.is-leaving .camp-viewport { animation: camp-leave 900ms ease-in forwards; }
+.camp.is-leaving .camp-panel, .camp.is-leaving .camp-header { opacity: 0; transition: opacity 400ms; }
+@keyframes camp-leave { to { opacity: 0; filter: brightness(2.2); } }
+@media (prefers-reduced-motion: reduce) { .camp.is-leaving .camp-viewport { animation: none; } }
+/* Jauge d'eau : objectif visible, surplus en rouge. */
+.camp-gauge { position: relative; height: 1.7rem; border-radius: 999px; background: #526185; overflow: hidden; }
+.camp-gauge i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #5b9be6, #79dfc8); transition: width 250ms; }
+.camp-gauge.is-over i { background: #ff8d82; }
+.camp-gauge span { position: relative; display: block; padding: 0.2rem 0.8rem; font-size: 0.9rem; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000a; }

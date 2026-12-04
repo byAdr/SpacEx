@@ -1,3 +1,5 @@
+import { createRandom, healthMeasures, perimeterReadings, survivalReadings, tuningTarget } from './scenario.js';
+
 // Mini-jeux du camp. Chaque fonction renvoie un élément et appelle onWin une fois réussi.
 // Avec la 3D, les actions sont des bulles accrochées aux objets du camp : on touche, on maintient, on frotte
 // directement dans la scène. Ces bulles restent de vrais boutons (clavier, lecteur d'écran) et, sans 3D,
@@ -150,20 +152,18 @@ function spots(list) {
 
 // Santé : trois capteurs autour de la tente. On maintient le thermomètre et la gourde,
 // on tape le rythme du cœur, puis on dit si chaque valeur est normale.
-function health(onWin, world) {
+function health(onWin, world, random = createRandom('demo')) {
   const { box, message } = frame('Maintenez 🌡️ et 💧 jusqu’à la fin de la mesure, tapez ❤️ à chaque battement, puis dites si la valeur est normale.');
-  const measures = [
-    { id: 'temp', icon: '🌡️', name: 'Température', value: '37,1 °C', range: 'de 36,5 à 37,8 °C', normal: true, at: 'tent-thermo', how: 'hold' },
-    { id: 'pulse', icon: '❤️', name: 'Pouls au repos', value: '112 bpm', range: 'de 55 à 90 bpm', normal: false, at: 'tent-heart', how: 'tap' },
-    { id: 'hydra', icon: '💧', name: 'Hydratation', value: 'indice 78', range: 'de 70 à 100', normal: true, at: 'tent-water', how: 'hold' },
-  ];
+  const measures = healthMeasures(random);
   let left = measures.length;
+  let errors = 0;
   const list = measures.map((measure) => {
     const item = spot(measure.id, measure.icon, measure.how === 'tap' ? 'Pouls : touchez à chaque battement' : `${measure.name} : maintenir`);
     item.wrap.classList.add('is-compact');
     let read = false;
     const answer = (normal) => {
       if (normal !== measure.normal) {
+        errors += 1;
         item.flash('bad');
         world.burst?.(measure.id, false);
         message.textContent = `Relisez : ${measure.value}, normal ${measure.range}.`;
@@ -176,7 +176,7 @@ function health(onWin, world) {
       world.burst?.(measure.id, true);
       left -= 1;
       message.textContent = left ? `Bonne lecture. Encore ${left} mesure${left > 1 ? 's' : ''}.` : 'Bilan noté.';
-      if (!left) onWin();
+      if (!left) onWin(errors === 0 ? 3 : errors === 1 ? 2 : 1);
       else box.querySelector('.camp-spot:not([data-state]) .camp-chip')?.focus();
     };
     const reveal = () => {
@@ -409,6 +409,7 @@ function robot(onWin, world) {
   energy.setAttribute('aria-label', 'Batterie du robot');
   let pose = { ...ROBOT.start };
   let moves = 0;
+  let resets = 0;
   let done = false;
   const zone = element('div', '', 'camp-spots');
   // Petite carte uniquement sans 3D : avec la 3D, les cases sont dans la scène.
@@ -460,13 +461,14 @@ function robot(onWin, world) {
       message.textContent = 'Batterie vide ! QrX16 rentre au camp se recharger. Cherchez un chemin plus court.';
       pose = { ...ROBOT.start };
       moves = 0;
+      resets += 1;
       energy.value = ROBOT.battery;
     } else if (`${x},${y}` === ROBOT.goal) {
       done = true;
       message.textContent = moves <= ROBOT.best ? `Balise atteinte en ${moves} déplacements : parcours parfait !` : `Balise atteinte en ${moves} déplacements (meilleur : ${ROBOT.best}).`;
     }
     paint();
-    if (done) onWin();
+    if (done) onWin(resets ? 1 : moves <= ROBOT.best ? 3 : 2);
     else zone.querySelector(`[data-spot="cell-${direction.turn}"] .camp-chip`)?.focus();
   }
 
@@ -483,49 +485,74 @@ function robot(onWin, world) {
   return box;
 }
 
-// Inspection : on fait le tour du camp, on touche chaque point pour lire le relevé, puis on juge.
-function inspection(instruction, readings) {
-  return (onWin, world) => {
+// Ronde d'inspection : la caméra va d'un objet à l'autre. Sur chaque objet, on touche la loupe,
+// l'objet rebondit et son relevé apparaît dans la bulle, puis on répond OK ou Problème.
+function inspection(instruction, draw) {
+  return (onWin, world, random = createRandom('demo')) => {
+    const readings = draw(random);
     const { box, message } = frame(instruction);
-    let left = readings.length;
-    const list = readings.map(([at, icon, name, reading, faulty], index) => {
-      const item = spot(`check-${index}`, icon, `Inspecter : ${name}`);
-      item.wrap.classList.add('is-compact');
-      const judge = (problem) => {
-        if (problem !== faulty) {
-          item.flash('bad');
-          world.burst?.(item.id, false);
-          message.textContent = faulty ? 'Regardez le seuil : cette valeur n’est pas bonne.' : 'Tout est dans les normes ici, rien à signaler.';
-          return;
-        }
-        left -= 1;
-        item.choices([]);
-        item.set(faulty ? '⚠' : '✔', `${name} : ${faulty ? 'signalé' : 'OK'}`);
-        item.state(faulty ? 'flagged' : 'ok');
-        item.flash('good');
-        world.burst?.(item.id, true);
-        message.textContent = left ? `${readings.length - left}/${readings.length} points contrôlés.` : 'Rapport complet.';
-        if (!left) onWin();
-        else box.querySelector('.camp-spot:not([data-state]) .camp-chip')?.focus();
-      };
+    const steps = element('p', '', 'camp-steps-dots');
+    steps.setAttribute('aria-hidden', 'true');
+    const zone = element('div', '', 'camp-spots');
+    let index = 0;
+    let errors = 0;
+    let done = false;
+    const results = [];
+
+    function paintSteps() {
+      steps.replaceChildren(...readings.map((_, position) => element('i', '', results[position] ? `is-${results[position]}` : position === index ? 'is-current' : '')));
+    }
+
+    function show() {
+      const [at, icon, name, reading, faulty] = readings[index];
+      const item = spot(`check-${index}`, '🔍', `Inspecter : ${name}`);
+      item.wrap.classList.add('is-card');
+      let read = false;
       item.button.addEventListener('click', () => {
-        if (item.wrap.dataset.state === 'ok' || item.wrap.dataset.state === 'flagged') return;
-        list.forEach(({ spot: other }) => {
-          if (other === item || other.wrap.dataset.state !== 'read') return;
-          other.choices([]);
-          other.wrap.classList.add('is-compact');
-          delete other.wrap.dataset.state;
-        });
-        item.wrap.classList.remove('is-compact');
+        if (read) return;
+        read = true;
+        world.bump?.(at);
         item.set(icon, `${name} : ${reading}`);
         item.state('read');
         item.choices([['✔ OK', () => judge(false), 'is-yes'], ['⚠ Problème', () => judge(true), 'is-no']]);
         item.wrap.querySelector('.camp-chip-option')?.focus();
       });
-      return { spot: item, at, color: '#f2c46a' };
-    });
-    box.activate = () => anchor(world, list);
-    box.append(spots(list), message);
+      const judge = (problem) => {
+        if (problem !== faulty) {
+          errors += 1;
+          item.flash('bad');
+          world.burst?.(item.id, false);
+          message.textContent = faulty ? 'Regardez le seuil : cette valeur n’est pas bonne.' : 'Tout est dans les normes ici, rien à signaler.';
+          return;
+        }
+        results[index] = faulty ? 'flagged' : 'ok';
+        item.choices([]);
+        item.set(faulty ? '⚠' : '✔', `${name} : ${faulty ? 'signalé' : 'OK'}`);
+        item.state(faulty ? 'flagged' : 'ok');
+        item.flash('good');
+        world.burst?.(item.id, true);
+        message.textContent = faulty ? 'Anomalie notée dans le rapport.' : 'Rien à signaler.';
+        index += 1;
+        paintSteps();
+        if (index === readings.length) {
+          done = true;
+          world.look?.(null);
+          onWin(errors === 0 ? 3 : errors <= 2 ? 2 : 1);
+          return;
+        }
+        // Petite pause pour voir le résultat, puis la caméra file vers le point suivant.
+        setTimeout(() => { if (!done && box.isConnected) show(); }, 700);
+      };
+      zone.replaceChildren(item.wrap);
+      message.textContent = `Point ${index + 1} sur ${readings.length} : ${name}.`;
+      world.look?.(at);
+      anchor(world, [{ spot: item, at, color: '#f2c46a' }]);
+      item.button.focus();
+    }
+
+    box.activate = () => { if (!done) show(); };
+    paintSteps();
+    box.append(steps, zone, message);
     return box;
   };
 }
@@ -534,28 +561,16 @@ export const games = {
   health,
   solar,
   robot,
-  survival: inspection('Touchez chaque point du camp pour lire son relevé, puis dites s’il est OK ou à signaler.', [
-    ['barrel', '🛢️', 'Réserve d’eau', '9 L (minimum 12 L)', true],
-    ['shelter', '🔋', 'Batterie de l’abri', '84 % (minimum 40 %)', false],
-    ['workbench', '🚰', 'Filtre à eau', '130 h (à changer après 100 h)', true],
-    ['bedroll', '🛌', 'Couverture de survie', 'intacte', false],
-    ['signpost', '📡', 'Balise de détresse', '15 % (minimum 50 %)', true],
-  ]),
-  perimeter: inspection('Faites le tour du camp : touchez chaque point et signalez les anomalies.', [
-    ['stakes', '⛺', 'Piquets de la tente', 'bien fixés', false],
-    ['crate', '🐍', 'Caisse ouverte', 'traces de serpent dans le sable', true],
-    ['crates', '📦', 'Caisses de vivres', 'fermées et calées', false],
-    ['cable', '🔌', 'Câble du panneau', 'arraché', true],
-    ['campfire', '🔥', 'Feu de camp', 'encore allumé, personne autour', true],
-  ]),
+  survival: inspection('Ronde de survie : touchez la loupe sur chaque objet, lisez le relevé, puis dites s’il est OK.', survivalReadings),
+  perimeter: inspection('Tour du camp : touchez la loupe sur chaque point et signalez les anomalies.', perimeterReadings),
 };
 
 // Antenne : on fait tourner la parabole en glissant dans la scène, puis on touche la parabole pour verrouiller.
-export function tuning(onWin, world) {
+export function tuning(onWin, world, random = createRandom('demo')) {
   const { box, message } = frame(world.has3D?.()
     ? 'Glissez dans la scène pour tourner la parabole. À 100 %, touchez-la pour verrouiller. Signal simulé.'
     : 'Tournez l’antenne jusqu’à 100 %, puis verrouillez. Signal simulé.');
-  const target = 20 + 5 * Math.floor(Math.random() * 13);
+  const target = tuningTarget(random);
   const slider = element('input');
   slider.type = 'range';
   slider.min = 0;
@@ -601,54 +616,73 @@ export function tuning(onWin, world) {
   return box;
 }
 
-// Eau : chaque appui ajoute 1 L (garder appuyé remplit en continu). Les gourdes apparaissent à côté du sac.
+// Eau : on ajoute ou retire des gourdes de 2 L. Chaque gourde vole du tonneau jusqu'à côté du sac.
 export function quantity(item, current, days, onWin, world) {
-  const { box, message } = frame(`Il faut ${item.perDay} ${item.unit} par jour pendant ${days} jours. Touchez ou gardez appuyé pour remplir, « − » pour vider.`);
+  const water = item.id === 'water';
+  const step = water ? 2 : 1;
+  const unitName = water ? 'gourde' : 'repas';
+  const { box, message } = frame(water
+    ? `Il faut ${item.perDay} L par jour pendant ${days} jours, soit ${item.perDay * days} L. Une gourde = 2 L : remplissez jusqu’à l’objectif, puis validez.`
+    : `Il faut ${item.perDay} ${item.unit} par jour pendant ${days} jours. Ajoutez ce qui manque, puis validez.`);
   let value = current;
-  let timer;
-  let repeat;
-  const icon = item.id === 'water' ? '💧' : '🥫';
-  const tank = spot(`fill-${item.id}`, icon, '');
+  const icon = water ? '💧' : '🥫';
+  const tank = spot(`fill-${item.id}`, icon, '', () => add(step));
+  tank.wrap.classList.add('is-card');
+  const needed = item.perDay * days;
+  // Jauge visible : on voit l'objectif, ce qui manque, et le surplus est signalé en rouge.
+  const gauge = element('div', '', 'camp-gauge');
+  const fill = element('i');
+  const goal = element('span', `Objectif : ${needed} ${item.unit} (${item.perDay} × ${days} jours)`);
+  gauge.append(fill, goal);
+  gauge.setAttribute('aria-hidden', 'true');
   const show = () => {
-    tank.set(icon, `${value} ${item.unit} dans le sac`);
-    if (item.id === 'water') world.stock?.(value);
+    const count = Math.round(value / step);
+    const gap = needed - value;
+    tank.set(icon, `${value} / ${needed} ${item.unit}${water ? ` · ${count} gourde${count > 1 ? 's' : ''}` : ''}${gap > 0 ? ` · il manque ${gap} ${item.unit}` : gap < 0 ? ' · trop lourd !' : ' · parfait'}`);
+    tank.state(gap === 0 ? 'ok' : gap < 0 ? 'flagged' : 'read');
+    fill.style.width = `${Math.min(100, (value / needed) * 100)}%`;
+    gauge.classList.toggle('is-over', gap < 0);
+    if (water) world.stock?.(value);
     world.bump?.(`item:${item.id}`);
   };
   const add = (delta) => {
+    // Au-delà de l'objectif + 2 gourdes, le sac est plein.
+    if (delta > 0 && value + delta > needed + 2 * step) {
+      tank.flash('bad');
+      message.textContent = 'Le sac est plein : retirez des gourdes.';
+      return;
+    }
     value = Math.max(0, value + delta);
     tank.flash('tick');
+    message.textContent = delta > 0 ? `+ 1 ${unitName}.` : `− 1 ${unitName}.`;
     show();
   };
-  holdable(tank.button, () => {
-    add(1);
-    repeat = setTimeout(() => { timer = setInterval(() => add(1), 140); }, 380);
-  }, () => {
-    clearTimeout(repeat);
-    clearInterval(timer);
-  });
   tank.choices([
-    ['− 1', () => add(-1)],
-    ['✔ Fermer le sac', () => {
-      const needed = item.perDay * days;
+    [`➕ ${step} ${item.unit}`, () => add(step), 'is-add'],
+    [`➖ ${step} ${item.unit}`, () => add(-step)],
+    ['✔ Valider', () => {
       if (value === needed) {
         world.burst?.(tank.id, true);
-        onWin();
+        onWin(3);
         return;
       }
       tank.flash('bad');
       world.burst?.(tank.id, false);
-      message.textContent = value < needed ? `Pas assez : ${value} ${item.unit}, ça ne tiendra pas ${days} jours.` : `Trop lourd : ${value} ${item.unit}, n’emportez que le nécessaire.`;
+      message.textContent = value < needed
+        ? `Pas assez : ${value} ${item.unit} ne tiendront pas ${days} jours. Calculez ${item.perDay} × ${days}.`
+        : `Trop lourd : ${value} ${item.unit}, n’emportez que le nécessaire.`;
     }, 'is-yes'],
   ]);
   show();
-  const list = [{ spot: tank, at: `item:${item.id}`, color: '#5b9be6', offset: [0, -70] }];
+  message.textContent = '';
+  const list = [{ spot: tank, at: `item:${item.id}`, color: '#5b9be6', offset: [0, -90] }];
   box.activate = () => anchor(world, list, tank.id);
-  box.append(spots(list), message);
+  box.append(gauge, spots(list), message);
   return box;
 }
 
 // Batterie : maintenir l'appareil branché jusqu'à 100 %.
-export function charger(item, current, onWin, world) {
+export function charger(item, current, onWin, world, at = `item:${item.id}`) {
   const { box, message } = frame(`${item.label} à ${current} % : maintenez-la branchée jusqu’à 100 %.`);
   let value = current;
   let timer;
@@ -674,7 +708,7 @@ export function charger(item, current, onWin, world) {
     if (value < 100) message.textContent = `Charge : ${value} %. Gardez appuyé.`;
   });
   show();
-  const list = [{ spot: plug, at: `item:${item.id}`, color: '#79dfc8', offset: [0, -60] }];
+  const list = [{ spot: plug, at, color: '#79dfc8', offset: at.startsWith('item:') ? [0, -60] : [0, 0] }];
   box.activate = () => anchor(world, list, plug.id);
   box.append(spots(list), message);
   return box;
