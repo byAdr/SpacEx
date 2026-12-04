@@ -26,14 +26,12 @@
             </svg>
         </a>
     </footer>
+    <?php require __DIR__ . '/../mascot/view.php'; ?>
     <p class="visually-hidden" data-destination aria-live="polite"></p>
     <dialog class="relic-transmission" aria-label="Transmission holographique de Chartres" data-relic>
         <div class="relic-beam" aria-hidden="true"></div>
         <div class="relic-signal">
             <img src="<?= $escape($base . '/media/chartres-relic.jpg') ?>" alt="Photo de l’équipe Mission SpacEx" width="1080" height="1440" loading="lazy">
         </div>
-        <form method="dialog">
-            <button type="submit" aria-label="Fermer la transmission" autofocus>×</button>
-        </form>
     </dialog>
 </section>
