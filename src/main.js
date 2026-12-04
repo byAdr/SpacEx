@@ -32,6 +32,7 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
   const space = mount(exploration, { isNamibComplete: mission.store.hasDeparted });
   let camp;
   let moon;
+  let iss;
   let routeTransition;
   let routeVersion = 0;
   let moonTimer;
@@ -63,6 +64,7 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
   function showSpace(event) {
     camp?.hide();
     moon?.hide();
+    iss?.hide();
     if (companion.parentElement !== exploration) exploration.append(companion);
     return space.show(event);
   }
@@ -92,6 +94,7 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
       function enterCamp(update) {
         space.hide();
         moon?.hide();
+        iss?.hide();
         camp ??= createCamp(homepage, {
           mission,
           companion,
@@ -109,6 +112,7 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
       async function enterMoon(update) {
         space.hide();
         camp?.hide();
+        iss?.hide();
         if (companion.parentElement !== exploration) exploration.append(companion);
         const { createMoon } = await import('./features/moon/moonPreview.js');
         if (version !== routeVersion || currentRoute() !== '#/base-lunaire') return;
@@ -122,10 +126,29 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
       return loadRoute(enterMoon);
     }
 
+    if (hash === '#/station') {
+      async function enterIss(update) {
+        space.hide();
+        camp?.hide();
+        moon?.hide();
+        if (companion.parentElement !== exploration) exploration.append(companion);
+        const { createIss } = await import('./features/iss/issPreview.js');
+        if (version !== routeVersion || currentRoute() !== '#/station') return;
+        iss ??= createIss(homepage, {
+          onBack: () => navigate('#/iss'),
+          backLabel: '← Retour en orbite',
+        });
+        return iss.show({ onProgress: update });
+      }
+      if (!event) return enterIss(onProgress);
+      return loadRoute(enterIss);
+    }
+
     if (event && !hash) {
       space.hide();
       camp?.hide();
       moon?.hide();
+      iss?.hide();
       window.location.reload();
       return;
     }
@@ -149,6 +172,7 @@ intro.addEventListener('missionspacex:launch', async ({ detail }) => {
     if (!event.persisted) {
       camp?.hide();
       moon?.hide();
+      iss?.hide();
     }
   });
   if (detail.launchedByClick) await showLitha(homepage, (onProgress) => showRoute(undefined, onProgress));

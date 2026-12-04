@@ -5,6 +5,7 @@ const paths = new Map([
   ['#/lune', ['/espace', 'lune']],
   ['#/camp', ['/desert', null]],
   ['#/base-lunaire', ['/lune', null]],
+  ['#/station', ['/iss', null]],
 ]);
 
 const appBase = () => document.documentElement.dataset.appBase ?? '';
@@ -15,6 +16,7 @@ export function routeFromURL(url, base = '') {
   const path = address.pathname.replace(/\/+$/, '') || '/';
   if (path === `${base}/desert` || path === `${base}/namib`) return '#/camp';
   if (path === `${base}/lune`) return '#/base-lunaire';
+  if (path === `${base}/iss`) return '#/station';
   if (path === `${base}/espace`) {
     const destination = address.searchParams.get('destination');
     return destination === 'lune' ? '#/lune' : destination === 'iss' ? '#/iss' : '#/espace';

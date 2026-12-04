@@ -218,7 +218,7 @@ export function mount(root, { isNamibComplete = () => false } = {}) {
 
       // Local levels keep the shared loader open until their scene is ready.
       const next = routeFromURL(link.href, document.documentElement.dataset.appBase);
-      if (!['#/camp', '#/base-lunaire'].includes(next)) await showLitha(root);
+      if (!['#/camp', '#/base-lunaire', '#/station'].includes(next)) await showLitha(root);
       if (window.location.href === route) {
         if (next) navigate(next);
         else window.location.assign(link.href);

@@ -27,8 +27,13 @@ export function createStore(data, { storage, now = Date.now } = {}) {
     state = initial();
   }
 
-  function save() {
+  // Le niveau ISS écrit le protocole lunaire dans la même clé : on le garde, sauf au redémarrage.
+  function save({ fresh = false } = {}) {
     try {
+      if (!fresh) {
+        const stored = JSON.parse(storage?.getItem(KEY) ?? 'null');
+        if (stored?.lunarProtocol) state.lunarProtocol = stored.lunarProtocol;
+      }
       storage?.setItem(KEY, JSON.stringify(state));
     } catch {
       persistent = false;
@@ -94,7 +99,7 @@ export function createStore(data, { storage, now = Date.now } = {}) {
 
     reset() {
       state = initial();
-      save();
+      save({ fresh: true });
     },
   };
 }
